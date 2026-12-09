@@ -212,7 +212,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
   background: var(--proto-chip); color: var(--proto-on-chip); box-shadow: var(--proto-float);
   font-size: 12px; font-weight: 500; line-height: 1.35; pointer-events: none; animation: proto-fade .12s ease-out;
 }
-.proto-heading { display: block; margin: 0; padding: 1.5em 1.25em .55em; color: var(--proto-ink); font-size: 1em; font-weight: 650; line-height: 1.3; }
+.proto-heading { display: block; margin: 0; padding: 1.5em 1.25em .8em; color: var(--proto-ink); font-size: 1em; font-weight: 650; line-height: 1.3; }
 .proto-popover > * > .proto-heading:first-child, .proto-popover > .proto-heading:first-child { padding-top: .75em; }
 .proto-popover > .proto-quiet { display: block; padding: .4em 1em; }   /* a one-line note */
 .proto-quiet { color: var(--proto-ink-3); font-weight: 400; }
@@ -283,6 +283,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 
 /* The state switch under a frame, as wide as the frame; it zooms with the frame. */
 .proto-states { position: absolute; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .4em; font-size: 16px; pointer-events: auto; }
+.proto-states:not(.proto-above) .proto-button { min-height: 2.4em; }   /* 24 px on screen with a phone fitted to a small window */
 /* In play it stands above the frame, on the canvas, and keeps its size on screen. */
 .proto-states.proto-above { transform: translateY(calc(-100% - 14px / var(--proto-k))); font-size: calc(13px / var(--proto-k)); }
 .proto-states.proto-above .proto-button:not([aria-pressed="true"]) { background: var(--proto-ground); }
@@ -391,7 +392,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-top-words { min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
 .proto-top-where { display: block; color: var(--proto-ink-3); }
 .proto-top-go { color: var(--proto-mark); font-weight: 500; }
-.proto-top-text { display: block; margin: 0; padding: .3em 1.25em 1.2em; color: var(--proto-ink-2); }
+.proto-top-text { display: block; margin: 0; padding: .4em 1.25em 1.3em; color: var(--proto-ink-2); }
 .proto-top-copy, .proto-top-ask { width: 27em; max-width: 100%; }
 .proto-top-area {
   display: block; width: calc(100% - 2.5em); margin: 0 1.25em .9em; padding: .6em .75em; border: 1px solid var(--proto-edge); border-radius: .62em;
@@ -450,10 +451,11 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
    A new selection fades its notes in; the review box, which may hold the caret, does not move. */
 .proto-right .proto-in { display: flex; flex-direction: column; min-height: 100%; }
 .proto-right .proto-in-block { display: block; padding: 0 0 .5em; animation: proto-fade .16s ease-out; }
-.proto-right .proto-in-block:last-of-type { padding-bottom: 1.5em; }
+/* The last block clears the fade above the review box, so its last line stays readable. */
+.proto-right .proto-in-block:has(+ .proto-in-review), .proto-right .proto-in-block:last-child { padding-bottom: 2em; }
 .proto-right .proto-in-block > * { margin-left: 1.25em; margin-right: 1.25em; }
 .proto-right .proto-in-block > .proto-heading { margin-left: 0; margin-right: 0; }
-.proto-right .proto-in-block > .proto-heading + * { margin-top: .3em; }
+.proto-right .proto-in-block > .proto-heading + * { margin-top: .4em; }
 .proto-right .proto-in-block > .proto-in-title { margin-left: calc(1.25em / 1.3); margin-right: calc(1.25em / 1.3); }   /* its own text is larger: keep the panel's left edge */
 .proto-right .proto-in-title { display: block; margin-top: 1.05em; margin-bottom: 0; font-size: 1.3em; font-weight: 650; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: break-word; }
 .proto-right .proto-in-lead { display: block; margin-top: .5em; margin-bottom: 0; color: var(--proto-ink-2); }
@@ -529,7 +531,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-right .proto-in-field { display: block; }
 .proto-right .proto-in-review .proto-switch { white-space: normal; }   /* a narrow panel at the largest text */
 .proto-right .proto-in-comment {
-  display: block; width: 100%; margin: .8em 0 .6em; padding: .55em .7em; border: 1px solid var(--proto-edge); border-radius: .62em;
+  display: block; width: 100%; margin: 1.2em 0 .7em; padding: .55em .7em; border: 1px solid var(--proto-edge); border-radius: .62em;
   background: var(--proto-ground); color: var(--proto-ink); caret-color: var(--proto-mark); font: inherit; line-height: 1.45; resize: none;
   transition: border-color .12s;
 }

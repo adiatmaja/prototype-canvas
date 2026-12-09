@@ -1230,24 +1230,33 @@
     };
     // One tooltip for the bar: the hint of the control pointed at or reached with the keyboard.
     const tip = make('div', 'proto-tip'), hints = new WeakMap();
+    let tipFor = null;
     tip.hidden = true;
     tip.setAttribute('aria-hidden', 'true');
     ui.top.parentNode.appendChild(tip);
+    // Centred under its control, inside the window; placed again when its words change.
+    const placeTip = el => {
+      const a = el.getBoundingClientRect(), w = tip.offsetWidth;
+      tip.style.left = clamp(a.left + a.width / 2 - w / 2, 8, Math.max(8, window.innerWidth - w - 8)) + 'px';
+      tip.style.top = a.bottom + 8 + 'px';
+    };
     const hint = (el, words) => {
       if (words !== el.getAttribute('aria-label')) (el.querySelector('input') || el).setAttribute('aria-description', words);
+      if (tipFor === el) { tip.textContent = words; placeTip(el); }
       if (hints.has(el)) { hints.set(el, words); return; }
       hints.set(el, words);
-      const hide = () => { tip.hidden = true; };
+      const hide = () => { tip.hidden = true; tipFor = null; };
       const show = () => {
+        if (openPopover) return;   // an open box stands under the bar: a tip would lie over it
+        tipFor = el;
         tip.textContent = hints.get(el);
         tip.hidden = false;
-        const a = el.getBoundingClientRect(), w = tip.offsetWidth;
-        tip.style.left = clamp(a.left + a.width / 2 - w / 2, 8, Math.max(8, window.innerWidth - w - 8)) + 'px';
-        tip.style.top = a.bottom + 8 + 'px';
+        placeTip(el);
       };
       el.addEventListener('pointerenter', show);
       el.addEventListener('pointerleave', hide);
       el.addEventListener('pointerdown', hide);
+      el.addEventListener('click', hide);   // Enter or Space: the press may open a box under it
       el.addEventListener('focus', e => { if (e.target.matches(':focus-visible')) show(); }, true);
       el.addEventListener('blur', hide, true);
       el.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
@@ -1364,13 +1373,13 @@
     const copyButton = button('', 'proto-strong'), copyWords = make('span', null, 'Copy review'), copyCount = make('span', 'proto-top-count');
     copyWords.setAttribute('aria-live', 'polite');
     copyButton.append(copyWords, copyCount);
-    hint(copyButton, 'Copy every comment and approval as text, to hand back to whoever builds the board');
+    const COPY_HINT = 'Copy every comment and approval as text, to hand back to whoever builds the board';
     const clearButton = button('Clear review', 'proto-plain');
     const reviewed = () => Object.keys(reviewStore.all()).length;
     function syncReview() {
       const n = reviewed();
       copyCount.textContent = '(' + n + ')';
-      copyCount.title = count(n, 'screen') + ' with a comment or an approval';
+      hint(copyButton, COPY_HINT + ' (' + count(n, 'screen') + ' with a comment or an approval)');
       clearButton.disabled = !n;
     }
     reviewStore.onChange(syncReview);
