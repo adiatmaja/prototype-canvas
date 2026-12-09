@@ -4,7 +4,16 @@ Fetched and probed 2026-12-09, for the owner's question "is it better to use ifr
 
 - **Answer**: no, not for this tool. Screens stay live HTML in ONE document. An iframe that loads
   its own file cannot be read by a board opened from a file, so the arrow could no longer be drawn
-  from the button; that is why the iframe tools need a server and a bridge script.
+  from the button. That is consistent with the iframe tools running a server and a bridge script,
+  though none of their READMEs gives it as the reason. An iframe the kit builds from `srcdoc` does
+  work from a file; it costs the pan and zoom over the frame and a conversion of every position.
+- **Why plain frames rank above a shadow root**: the kit acts inside the frame (it shows and hides
+  parts by state, marks the chosen option, switches tabs) and one app's screens are meant to share
+  one stylesheet. A shadow root would need that stylesheet linked in every frame and the kit's own
+  frame rules injected into each root.
+- **Real cost of one document**: the kit's class names and the board's styles share one namespace
+  with every screen (the probe's leak ran from the board into the screen). The kit's hooks inside a
+  frame must be attributes or carry a prefix, never bare words such as `back` or `option`.
 - **What iframes do better**: each screen gets its own viewport and its own stylesheet. Media
   queries, `vh` units and fixed overlays behave as in the real app, and two screens cannot clash.
 - **Ranked options**: (1) one document, plain frames, the default; (2) `@scope` in the board's own
