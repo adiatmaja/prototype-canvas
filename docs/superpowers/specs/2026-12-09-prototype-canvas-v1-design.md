@@ -19,7 +19,7 @@ Nothing is installed and nothing is generated.
 ## Goals
 
 1. A board is one HTML file plus the kit folder. It opens from a plain file, offline.
-2. An arrow can never disagree with a click: both come from the same attribute on the button.
+2. An arrow can never disagree with a click: both are read from the same attribute.
 3. **Agent-friendly (owner's requirement)**: an agent that has only the kit folder can write a
    board, check it and correct it. The rules travel with the kit.
 4. Nothing has to be kept in step by hand: sections, notes and play paths are read from the markup.
@@ -32,6 +32,8 @@ Nothing is installed and nothing is generated.
 - Editing on the canvas, live collaboration, a server, tools an agent calls over a protocol.
 - Showing a real running app inside a frame.
 - A comment pinned to one element (comments are per screen).
+- A back button that returns to whichever screen the viewer came from. A back control names one
+  frame; a reserved value can be added later without breaking a board.
 - A sealed frame (a shadow root or an iframe for one screen). It can be added later without
   breaking a board; see `docs/research/frame-isolation.md`.
 - Exporting a frame as a picture. A command-line checker. A hosted copy of the kit to link to.
@@ -90,6 +92,8 @@ Calls made while re-checking the design; the owner has not seen these in a built
 | The rules travel with the kit | `kit/README.md` is the contract, copied with the kit at the same version, so an agent in the project has them |
 | What is copied is the `kit/` folder | Two files became four (script, stylesheet, rules, starter board) |
 | First tag `0.1.0`; `1.0.0` after a real project's board has moved to the kit | Semantic Versioning: `1.0.0` declares the contract stable |
+| A control with several outcomes offers them as a short list when clicked | In the draft only the first outcome could be reached by clicking; the others were arrows the viewer could not follow |
+| No test framework; a faults board instead | The check is what an agent relies on, so it is proven by a board that holds one of every fault and must list each. A test runner would be the repository's first dependency |
 
 ## What a board looks like
 
@@ -134,7 +138,7 @@ line in `CHANGELOG.md`.
 | Markup | Meaning |
 |---|---|
 | `<title>` | The board's name in the top bar |
-| `<nav data-proto-paths>` holding `<a href="#frame-id" title="caption">Role</a>` | One play path per link, in this order. Two roles may start on the same frame. The caption is optional |
+| `<nav data-proto-paths>` holding `<a href="#frame-id" title="caption">Role</a>` | One play path per link, in this order. A path is a role and the frame it starts on; from there Play follows the viewer's clicks. Two roles may start on the same frame. The caption is optional |
 | `<div data-proto-section="Name">` | A section of the canvas; it holds frames, in canvas order |
 
 **On a frame**
@@ -160,13 +164,13 @@ line in `CHANGELOG.md`.
 
 | Attribute | Meaning |
 |---|---|
-| `data-proto-to="frame-id"` | Where a click goes, and where the arrow goes. `frame-id@state` opens it in that state; `@state` stays on this frame and changes its state. Several values, space-separated, are every possible destination: the first is the one a click takes |
-| `data-proto-kind="back"` or `"branch"` | A dashed arrow, drawn only while its frame is selected; or a red arrow for a path that leaves the main line |
+| `data-proto-to="frame-id"` | Where a click goes, and where the arrow goes. `frame-id@state` opens it in that state; `@state` stays on this frame and changes its state. Several values, space-separated, are the control's outcomes: the first is the main one, the rest are drawn as branches. A click on a control with one outcome goes there; with several it offers them as a short list. An outcome that stays on the same frame draws no arrow and is named in the notes |
+| `data-proto-kind="back"` or `"branch"` | For the first outcome: a dashed arrow, drawn only while its frame is selected; or a red arrow for a path that leaves the main line |
 | `data-proto-action="..."` | What the control does, in words. A control with this gets a number on the frame and a line in the notes |
 | `data-proto-label="..."` | Its short name in the notes. Missing means its own text |
 | `data-proto-requires="..."` | When it is disabled, in words, for the notes |
-| `data-proto-needs-choice` | Disabled until an option is chosen; a number as the value asks for that many |
-| `data-proto-option` | An option the viewer can choose. A frame id as its value is where the waiting button goes when this option is the chosen one. The kit writes `data-proto-chosen` on the chosen option |
+| `data-proto-needs-choice` | Disabled until an option is chosen; a number as the value asks for that many groups to be answered |
+| `data-proto-option` | An option the viewer can choose. Options that share a parent are one group, with one chosen at a time; the kit writes `data-proto-chosen` on it. An option may carry a destination as its value, in the same forms as `data-proto-to`. Every button in the frame that waits for a choice then goes to the destination of the first chosen option that has one, and otherwise to its own. The kit draws that arrow from the waiting button, as a branch; the author does not repeat it on the button |
 | `data-proto-needs-input="#field-id"` | Disabled until that field holds text |
 | `data-proto-off-when="wrong"` | Disabled in those states |
 
@@ -207,8 +211,9 @@ Built by the kit around the board's frames; the board page holds none of it.
 - **Layout and arrows**: as the draft does. A section is a row of frames in document order; a
   frame with `data-proto-below` sits in a second row. Arrows leave from the control and are routed
   in lanes between frames.
-- **Play**: one screen at a time, a phone screen inside a phone body. A click follows
-  `data-proto-to`. Escape returns to the canvas.
+- **Play**: one screen at a time, a phone screen inside a phone body, starting on the chosen
+  role's frame. A click follows `data-proto-to`, on the canvas and in Play alike. Escape returns
+  to the canvas.
 - **Links**: `board.html#frame-id` opens the canvas with that frame selected and in view;
   `board.html#play:frame-id` opens Play on it.
 
@@ -236,7 +241,8 @@ the console prints, so an agent that opens the board in a browser reads it witho
 the screen.
 
 Errors:
-- a `data-proto-to` that names no frame, or a state its frame does not have
+- a destination, on a control or on an option, that names no frame or a state its frame does not
+  have
 - two frames with one id; a frame with no id or no name
 - a frame outside every section
 - a play path that points at no frame; a board with no play path
@@ -247,6 +253,10 @@ Errors:
 Warnings:
 - a frame that no arrow reaches and no path starts on
 - content in the page that is outside every frame (it is not shown)
+
+The check owes no automated test and the repository takes no test runner. Instead
+`demo/faults.html` is a board that holds one of every fault above; opened, it must list each one,
+and the demo board must list none. Both are part of the review of every version.
 
 ## The review
 
@@ -271,7 +281,7 @@ others. A comment on a frame that is no longer on the board is listed at the end
 | `kit/canvas.js`, `kit/canvas.css` | The canvas. The first line of each carries the version |
 | `kit/README.md` | The rules: every attribute, a worked example, the stylesheet rules, how to read the check, what to do with a review. Written for an agent first |
 | `kit/starter.html` | A blank board with one section, two frames and one path, to copy |
-| `demo/` | The demo board and its stylesheet |
+| `demo/` | The demo board and its stylesheet, and `faults.html`, the board that shows the check at work |
 | `README.md` | What the tool is, the demo, how a project takes it, the similar tools and the difference, the limits |
 | `CHANGELOG.md` | One entry per version; every change to the contract |
 | `LICENSE` | MIT |
