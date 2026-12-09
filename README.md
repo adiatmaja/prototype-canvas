@@ -7,6 +7,8 @@ back to the agent as text. The file the agent writes is the file you open: a boa
 each button names its destination, and the canvas draws the map, plays it and reports its own
 mistakes. Nothing is installed and nothing is generated.
 
+![The demo board: two rows of screens joined by arrows, a list of screens on the left, and one screen's notes, controls and comment box on the right](docs/demo.png)
+
 Plain HTML, CSS and JavaScript. No framework, no build step, no dependency, no network request.
 
 ## Try it
@@ -14,6 +16,7 @@ Plain HTML, CSS and JavaScript. No framework, no build step, no dependency, no n
 Open [`demo/index.html`](demo/index.html) from a file in a browser. It is a board for an invented
 neighbourhood tool library: a member on the phone, desk staff on the desktop. Click a frame to read
 its notes, press Play to walk a path, and use "Copy review" to see what the agent would receive.
+The canvas has a light and a dark theme and follows the system's on a first visit.
 [`demo/faults.html`](demo/faults.html) is a deliberately broken board that shows the built-in check
 listing every kind of mistake.
 

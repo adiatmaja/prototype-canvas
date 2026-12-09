@@ -429,9 +429,12 @@
     shell.appendChild(el);
     openPopover = api;
     const a = anchorEl.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
-    const below = a.bottom + 6 + h <= window.innerHeight - 8;
+    // Below its anchor, or above when there is more room there; never over it. A long list scrolls.
+    const roomBelow = window.innerHeight - a.bottom - 14, roomAbove = a.top - 14;
+    const below = h <= roomBelow || roomBelow >= roomAbove;
+    el.style.maxHeight = Math.max(80, below ? roomBelow : roomAbove) + 'px';
     el.style.left = clamp(a.left, 8, Math.max(8, window.innerWidth - w - 8)) + 'px';
-    el.style.top = (below ? a.bottom + 6 : Math.max(8, a.top - h - 6)) + 'px';
+    el.style.top = (below ? a.bottom + 6 : Math.max(8, a.top - Math.min(h, roomAbove) - 6)) + 'px';
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('pointerdown', onPress, true);
     const first = el.querySelector('button, [href], input, textarea, select, [tabindex]');
@@ -738,8 +741,8 @@
       return { d: d + `L${z.x} ${z.y}`, start: p[0], end: z, angle: Math.atan2(z.y - y.y, z.x - y.x) * 180 / Math.PI };
     }
     // A route as drawn. Its first stretch, from the control to the edge of its own frame, runs over
-    // the screen itself: there it gets a thin casing, and the wide one only from the edge on, so
-    // the arrow does not wipe out the words of the controls it passes.
+    // the screen itself: there it is faint and has no casing, so it does not strike out the words
+    // of the controls it passes; the full line and its casing start at the frame's edge.
     function trace(points) {
       const g = curve(points);
       g.outside = curve(points.slice(1)).d;
@@ -818,7 +821,7 @@
         const isLit = lit && lit.id === c.from && lit.number === c.control.number;
         const at = q => `style="transform:translate(${q.x}px,${q.y}px)`;
         out += `<g class="proto-arrow proto-${c.kind}${related ? ' proto-related' : selected ? ' proto-dim' : ''}${isLit ? ' proto-lit' : ''}">` +
-          `<path class="proto-arrow-halo" d="${g.outside}"/><path class="proto-arrow-halo proto-arrow-inside" d="${g.inside}"/><path class="proto-arrow-line" d="${g.d}"/>` +
+          `<path class="proto-arrow-halo" d="${g.outside}"/><path class="proto-arrow-line proto-arrow-inside" d="${g.inside}"/><path class="proto-arrow-line" d="${g.outside}"/>` +
           `<circle class="proto-arrow-dot" r="3.5" ${at(g.start)} scale(calc(1 / var(--proto-k)))"/>` +
           `<path class="proto-arrow-head" d="M1 0L-10 -5.5L-10 5.5z" ${at(g.end)} rotate(${g.angle}deg) scale(calc(1 / var(--proto-k)))"/></g>`;
       });
