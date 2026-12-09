@@ -1173,7 +1173,100 @@
   // ==========================================================================
   // 7. Left panel
   // ==========================================================================
-  function renderLayers(ui) {}
+  // The way around the board: the play paths, every screen under its section, and what the marks
+  // and arrows mean. Names come from the board's markup, so they are set as text, never as HTML.
+  function renderLayers(ui) {
+    const board = ui.board, F = board.frames;
+    const drawn = (className, viewBox, shapes) => {
+      const svg = document.createElementNS(SVG, 'svg');
+      svg.setAttribute('class', className);
+      svg.setAttribute('viewBox', viewBox);
+      svg.setAttribute('aria-hidden', 'true');
+      svg.innerHTML = shapes;
+      return svg;
+    };
+    const block = heading => {
+      const el = make('div', 'proto-left-block');
+      el.appendChild(make('h2', 'proto-heading', heading));
+      ui.left.appendChild(el);
+      return el;
+    };
+
+    // One row per path: the role, and under it what that role does on the board.
+    const pathRows = [];
+    if (board.paths.length) {
+      const el = block('Play as');
+      board.paths.forEach(path => {
+        const row = make('button', 'proto-row proto-left-path');
+        row.type = 'button';
+        const words = make('span', 'proto-left-words');
+        words.appendChild(make('span', 'proto-left-role', path.role));
+        // play() would start a path with no start frame somewhere else, under this role's name.
+        if (!F[path.start]) { row.disabled = true; words.appendChild(make('span', 'proto-quiet', 'Starts on a screen that is not on the board.')); }
+        else if (path.caption) words.appendChild(make('span', 'proto-quiet', path.caption));
+        row.append(drawn('proto-left-go', '0 0 12 12', '<path d="M3 1.6v8.8L10.4 6z" fill="currentColor"/>'), words);
+        row.addEventListener('click', () => ui.play(path.start, path.role));
+        pathRows.push([path, row]);
+        el.appendChild(row);
+      });
+    }
+
+    const rows = {};
+    const screens = block('Screens');
+    board.sections.forEach(section => {
+      const name = make('h3', 'proto-left-section', section.name);
+      name.title = section.name;
+      screens.appendChild(name);
+      section.frames.forEach(id => {
+        const row = rows[id] = make('button', 'proto-row');
+        row.type = 'button';
+        row.title = F[id].name + ' (' + F[id].status + ')';
+        row.append(statusMark(F[id].status), make('span', 'proto-left-name', F[id].name));
+        row.addEventListener('click', () => ui.focus(id));
+        screens.appendChild(row);
+      });
+    });
+
+    const legend = block('Legend');
+    const line = (mark, name, meaning) => {
+      const el = make('div', 'proto-left-line'), words = make('span', 'proto-left-words');
+      words.append(make('span', 'proto-left-term', name), make('span', 'proto-quiet', ' ' + meaning));
+      el.append(mark, words);
+      return el;
+    };
+    const arrow = (kind, dash) => drawn('proto-left-arrow' + kind, '0 0 34 12',
+      '<path d="M4 6H26" fill="none" stroke="currentColor" stroke-width="2"' + dash + '/>' +
+      '<circle cx="4" cy="6" r="2.5" fill="var(--proto-ground)" stroke="currentColor" stroke-width="1.5"/><path d="M25 2l7 4-7 4z" fill="currentColor"/>');
+    const statuses = make('div', 'proto-left-group'), arrows = make('div', 'proto-left-group proto-left-arrows');
+    statuses.append(
+      line(statusMark('design'), 'Design', 'still being worked out'),
+      line(statusMark('approved'), 'Approved', 'ready to build'),
+      line(statusMark('built'), 'Built', 'exists in the product'));
+    arrows.append(
+      line(arrow('', ''), 'Next screen', 'where a control leads'),
+      line(arrow(' proto-left-branch', ''), 'Branch', 'leaves the main line'),
+      line(arrow('', ' stroke-dasharray="4 3"'), 'Back', 'drawn while its screen is selected'));
+    legend.append(statuses, arrows);
+
+    // The selected row is marked and kept in view. The panel has no size until the shell is shown;
+    // then both boxes are empty and nothing moves.
+    function follow(id) {
+      Object.keys(rows).forEach(f => { if (f === id) rows[f].setAttribute('aria-current', 'true'); else rows[f].removeAttribute('aria-current'); });
+      if (!rows[id]) return;
+      const panel = ui.left.getBoundingClientRect(), row = rows[id].getBoundingClientRect();
+      if (row.top < panel.top) ui.left.scrollTop -= panel.top - row.top + row.height;
+      else if (row.bottom > panel.bottom) ui.left.scrollTop += row.bottom - panel.bottom + row.height;
+    }
+    // Two roles may start on one frame, so the path being played is known by its role.
+    function playing() {
+      const role = ui.mode() === 'play' ? ui.role() : null;
+      pathRows.forEach(([path, row]) => { if (role != null && path.role === role) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current'); });
+    }
+    ui.on('select', follow);
+    ui.on('mode', playing);
+    follow(ui.selected());
+    playing();
+  }
 
 
   // ==========================================================================
