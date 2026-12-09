@@ -986,7 +986,8 @@
       const target = F[o.frame];
       if (!target) return;
       if (o.state && target.states.includes(o.state)) behaviour.setState(target.el, o.state);
-      if (mode === 'play') { if (o.frame !== current) show(o.frame); } else focus(o.frame);
+      // An outcome that stays on the frame already in hand changes its state and moves nothing.
+      if (mode === 'play') { if (o.frame !== current) show(o.frame); } else if (o.frame !== selected) focus(o.frame);
     }
     function offer(control, outcomes) {
       const own = control.closest(sel('frame')).id;
@@ -1047,6 +1048,11 @@
     const release = () => {
       // A press that did not move is a click: on a name it selects that frame, on the ground it deselects.
       if (drag && !drag.moved && drag.pick !== undefined) select(drag.pick);
+      if (drag && drag.moved) {   // the click that ends a drag must not press the control under the pointer
+        const swallow = e => { e.stopPropagation(); e.preventDefault(); };
+        window.addEventListener('click', swallow, true);
+        setTimeout(() => window.removeEventListener('click', swallow, true));
+      }
       drag = null;
       viewport.classList.remove('proto-dragging');
     };
