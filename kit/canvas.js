@@ -1382,6 +1382,9 @@
           if (outcomes.length) outcomes.forEach((o, i) => body.appendChild(outcomeLine(f, o, !i)));
           else body.appendChild(outcomeLine(f, { frame: id, state: null, kind: 'main', from: 'control' }, true));
           if (c.requires) add(body, 'div', 'proto-in-requires proto-quiet', c.requires);
+          // A control inside a part shown only in some states: the frame may not show its number now.
+          const part = c.el.closest(sel('when'));
+          if (part && f.el.contains(part)) add(body, 'div', 'proto-in-requires proto-quiet', 'Shown in state ' + (attr(part, 'when') || '').split(/\s+/).filter(Boolean).map(s => '“' + s + '”').join(' or '));
           const on = () => ui.highlight(id, c.number), off = () => ui.highlight(null);
           li.addEventListener('mouseenter', on);
           li.addEventListener('mouseleave', off);

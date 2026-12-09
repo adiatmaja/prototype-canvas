@@ -320,7 +320,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-right .proto-in-block:first-child { border-top: 0; }
 .proto-right .proto-in-block > * { margin-left: 1.25em; margin-right: 1.25em; }
 .proto-right .proto-in-block > .proto-heading { margin-left: 0; margin-right: 0; }
-.proto-right .proto-in-block > .proto-heading + * { margin-top: .3em; }
+.proto-right .proto-in-block > .proto-heading + * { margin-top: .4em; }
 .proto-right .proto-in-title { display: block; margin-top: 1.05em; margin-bottom: 0; font-size: 1.3em; font-weight: 650; line-height: 1.25; overflow-wrap: break-word; }
 .proto-right .proto-in-lead { display: block; margin-top: .5em; margin-bottom: 0; color: var(--proto-ink-2); }
 .proto-right .proto-in-line { display: block; margin-top: 0; margin-bottom: .75em; color: var(--proto-ink-2); }
@@ -384,7 +384,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-right .proto-in-field { display: block; }
 .proto-right .proto-in-review .proto-switch { white-space: normal; }   /* a narrow panel at the largest text */
 .proto-right .proto-in-comment {
-  display: block; width: 100%; margin: .7em 0 .6em; padding: .5em .65em; border: 1px solid var(--proto-edge); border-radius: 2px;
+  display: block; width: 100%; margin: 1.2em 0 .7em; padding: .5em .65em; border: 1px solid var(--proto-edge); border-radius: 2px;
   background: var(--proto-ground); color: var(--proto-ink); caret-color: var(--proto-mark); font: inherit; line-height: 1.45; resize: none;
 }
 .proto-right .proto-in-comment::placeholder { color: var(--proto-ink-3); opacity: 1; }
