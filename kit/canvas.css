@@ -169,6 +169,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 }
 .proto-heading { display: block; margin: 0; padding: 1.4em 1.25em .8em; color: var(--proto-ink); font-size: 1em; font-weight: 650; line-height: 1.3; }
 .proto-popover > * > .proto-heading:first-child, .proto-popover > .proto-heading:first-child { padding-top: .8em; }
+.proto-popover > .proto-quiet { display: block; padding: .4em 1em; }   /* a one-line note */
 .proto-quiet { color: var(--proto-ink-3); font-weight: 400; }
 .proto-status { flex: none; width: 1em; height: 1em; min-width: 12px; min-height: 12px; color: var(--proto-ink-2); }
 
@@ -435,7 +436,11 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-right .proto-in-review {
   position: sticky; bottom: 0; display: block; margin-top: auto; padding: 1.1em 1.25em 1em;
   border-top: 1px solid var(--proto-edge); background: var(--proto-ground);
-  box-shadow: 0 -10px 12px -10px rgb(0 0 0 / .28);   /* the panel scrolls on under this box */
+}
+/* The panel scrolls on under this box: what it covers fades out above its edge, in either theme. */
+.proto-right .proto-in-review::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% + 1px); height: 1.6em;
+  background: linear-gradient(to top, var(--proto-ground), transparent); pointer-events: none;
 }
 .proto-right .proto-in-field { display: block; }
 .proto-right .proto-in-review .proto-switch { white-space: normal; }   /* a narrow panel at the largest text */
