@@ -113,6 +113,12 @@
             add('error', frame, describe(el, what) + ' opens "' + dest.frame + '" in the state "' + dest.state + '", which that frame does not list');
         });
       });
+      const field = el.getAttribute(P + 'needs-input');
+      if (field && frameEl) {
+        let found = false;
+        try { found = !!frameEl.querySelector(field); } catch { /* not a selector: no field either */ }
+        if (!found) add('error', frame, describe(el) + ' waits for the field "' + field + '", which is not in this frame');
+      }
       if (el.hasAttribute(P + 'kind') && !KINDS.includes(el.getAttribute(P + 'kind')))
         add('error', frame, describe(el) + ' has the kind "' + el.getAttribute(P + 'kind') + '"; use ' + KINDS.join(' or '));
       [...el.attributes].forEach(a => {
@@ -228,6 +234,12 @@
       refresh(frameEl);
     }
 
+    function showTab(frameEl, tab) {
+      const name = tab.getAttribute(P + 'tab');
+      all('[' + P + 'tab]', frameEl).forEach(t => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
+      all('[' + P + 'panel]', frameEl).forEach(p => { p.toggleAttribute('hidden', p.getAttribute(P + 'panel') !== name); });
+    }
+
     function wireScroll(area) {
       let drag = null, swallow = null;
       area.addEventListener('pointerdown', e => {
@@ -263,9 +275,7 @@
         }
         const tab = e.target.closest('[' + P + 'tab]');
         if (tab && frameEl.contains(tab)) {
-          const name = tab.getAttribute(P + 'tab');
-          all('[' + P + 'tab]', frameEl).forEach(t => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
-          all('[' + P + 'panel]', frameEl).forEach(p => { p.toggleAttribute('hidden', p.getAttribute(P + 'panel') !== name); });
+          showTab(frameEl, tab);
           refresh(frameEl); emit(frameEl);
         }
       });
@@ -276,6 +286,9 @@
     return {
       init(frameEls) {
         frameEls.forEach(frameEl => {
+          // The tab the author marked, or the first one, is open when the board opens.
+          const tabs = all('[' + P + 'tab]', frameEl);
+          if (tabs.length) showTab(frameEl, tabs.find(t => t.getAttribute('aria-selected') === 'true') || tabs[0]);
           const first = listOf(frameEl, 'states')[0];
           if (first) apply(frameEl, first); else refresh(frameEl);
           wire(frameEl);
@@ -286,7 +299,7 @@
       outcomes(control) {
         const frameEl = control.closest(FRAME), id = frameEl && frameEl.id;
         if (frameEl && control.hasAttribute(P + 'needs-choice')) {
-          const chosen = all('[' + P + 'chosen]', frameEl).find(o => (o.getAttribute(P + 'option') || '').trim());
+          const chosen = all('[' + P + 'chosen]', frameEl).find(o => !o.closest('[hidden]') && (o.getAttribute(P + 'option') || '').trim());
           if (chosen) return parseDestinations(chosen.getAttribute(P + 'option'), id);
         }
         return parseDestinations(control.getAttribute(P + 'to'), id);
@@ -1499,7 +1512,7 @@
     function renderBoard() {
       const ids = board.sections.flatMap(s => s.frames);
       const head = add(panel, 'section', 'proto-in-block');
-      add(head, 'h1', 'proto-in-title', board.title);
+      add(head, 'h1', 'proto-in-title', board.title || 'Untitled board');
       add(head, 'p', 'proto-in-lead', ids.length + (ids.length === 1 ? ' screen in ' : ' screens in ')
         + board.sections.length + (board.sections.length === 1 ? ' section' : ' sections'));
       const counts = add(block('Screens by status'), 'ul', 'proto-in-counts');

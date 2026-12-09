@@ -82,7 +82,7 @@ Every frame must sit inside a section, and the board needs at least one play pat
 | `data-proto-status="design"`, `"approved"` or `"built"` | Where the screen stands. Missing means `design` |
 | `data-proto-states="empty filled wrong"` | The screen's states; the first is shown first. The kit writes the current one as `data-proto-state` on the frame, for the board's own stylesheet to use |
 | `data-proto-below="frame-id"` | A side screen: placed in a second row under that frame |
-| `<template data-proto-note>` as a child | The note shown when the frame is selected. It may hold HTML |
+| `<template data-proto-note>` as a child | The note shown when the frame is selected. It may hold HTML, which is shown as written: it is the author's own markup, so keep it to text, lists and links |
 
 Every frame needs an `id` and a `data-proto-name`.
 
@@ -111,7 +111,7 @@ Every frame needs an `id` and a `data-proto-name`.
 
 | Markup | Meaning |
 |---|---|
-| `data-proto-tab="x"` and `data-proto-panel="x"` | A tab and the panel it shows |
+| `data-proto-tab="x"` and `data-proto-panel="x"` | A tab and the panel it shows. The first tab is open when the board opens, or the one you mark `aria-selected="true"`; from then on the kit keeps `aria-selected` on the tabs and `hidden` on the panels |
 | `data-proto-scroll` | The scrolling area of a phone screen: dragged with the pointer, with a marker when a numbered control is out of view |
 | `<img data-proto-shot>` with `<a data-proto-hotspot style="left:6%;top:59%;width:88%;height:6%">` | A screen shown as a picture, with a hotspot per control placed in percent of the picture |
 
@@ -123,7 +123,8 @@ Every frame needs an `id` and a `data-proto-name`.
 | On an option | `data-proto-chosen` | The option the viewer chose |
 | On `<html>` | `data-proto-theme="light"` or `"dark"` | The theme in use. A board's stylesheet may read it; the kit itself never restyles a screen |
 
-Never write these three yourself.
+Never write these three yourself. Inside a frame the kit also sets `hidden` (per state and per tab),
+`disabled` (a control that is waiting) and `aria-selected` (a tab), and nothing else.
 
 ### In the page's script
 
@@ -169,6 +170,7 @@ The errors the check finds:
 - a frame outside every section
 - a play path that points at no frame; a board with no play path
 - `data-proto-when`, `data-proto-off-when` or `data-proto-below` naming something that is not there
+- `data-proto-needs-input` naming a field that is not in its frame
 - an attribute that starts with `data-proto` and is not in the contract (a typing mistake)
 - a status or a frame size that is not in the contract
 

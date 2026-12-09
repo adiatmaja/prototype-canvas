@@ -46,6 +46,7 @@
       <button data-proto-to="f-outside">Outside</button>
       <button data-proto-to="f-when">When</button>
       <button data-proto-to="f-off-when">Off-when</button>
+      <button data-proto-to="f-needs-input">Needs input</button>
       <button data-proto-to="f-below">Below</button>
       <button data-proto-to="f-attr">Attribute</button>
       <button data-proto-to="f-status">Status</button>
@@ -97,6 +98,10 @@
 
   <section id="f-off-when" data-proto-frame="phone" data-proto-name="Off-when names a missing state" data-proto-states="empty">
     <div><button data-proto-to="f-hub" data-proto-off-when="vanished">Continue</button></div>
+  </section>
+
+  <section id="f-needs-input" data-proto-frame="phone" data-proto-name="Needs-input names a missing field">
+    <div><button data-proto-to="f-hub" data-proto-needs-input="#no-such-field">Send</button></div>
   </section>
 
   <section id="f-below" data-proto-frame="phone" data-proto-name="Below names a missing frame" data-proto-below="no-frame-above">
