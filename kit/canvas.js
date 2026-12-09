@@ -298,7 +298,84 @@
   // ==========================================================================
   // 5. Canvas
   // ==========================================================================
-  function readBoard() { return null; }
+  // Read while the script itself is running: document.currentScript is null once start() is called.
+  const STYLESHEET = document.currentScript && document.currentScript.src
+    ? new URL('canvas.css', document.currentScript.src).href : 'canvas.css';
+  const SVG = 'http://www.w3.org/2000/svg';
+  const sel = name => '[' + P + name + ']';
+  const attr = (el, name) => el.getAttribute(P + name);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function make(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  // The board as its markup states it. Nothing here throws on bad markup: a frame without an id (or
+  // with one already taken) is left out, and a destination that names no frame stays in the model
+  // for the check to report.
+  function readBoard() {
+    const frames = {}, controls = {}, sections = [];
+    const text = el => el.textContent.trim().replace(/\s+/g, ' ');
+    document.querySelectorAll(sel('section')).forEach(sectionEl => {
+      const section = { name: attr(sectionEl, 'section') || '', frames: [] };
+      sectionEl.querySelectorAll(sel('frame')).forEach(el => {
+        if (!el.id || frames[el.id] || el.closest(sel('section')) !== sectionEl) return;
+        const id = el.id, status = attr(el, 'status');
+        const note = el.querySelector(':scope > template' + sel('note'));
+        frames[id] = {
+          id, el, name: attr(el, 'name') || id,
+          status: STATUSES.includes(status) ? status : 'design',
+          size: parseSize(attr(el, 'frame')) || [el.offsetWidth, el.offsetHeight],
+          states: (attr(el, 'states') || '').split(/\s+/).filter(Boolean),
+          below: attr(el, 'below') || null,
+          note: note ? note.innerHTML.trim() : '',
+          section: section.name,
+          questions: [el, ...el.querySelectorAll(sel('question'))].filter(q => attr(q, 'question'))
+            .map(q => ({ text: attr(q, 'question'), el: q })),
+        };
+        section.frames.push(id);
+
+        // What a chosen option can lead to belongs to every button of the frame that waits for a choice.
+        const fromOptions = [];
+        el.querySelectorAll(sel('option')).forEach(option => parseDestinations(attr(option, 'option'), id)
+          .forEach(d => fromOptions.push({ ...d, kind: 'branch', from: 'option' })));
+        let number = 0;
+        controls[id] = [...el.querySelectorAll([sel('to'), sel('action'), sel('needs-choice')].join(','))].map(control => {
+          const kind = attr(control, 'kind');
+          const outcomes = parseDestinations(attr(control, 'to'), id).map((d, i) =>
+            ({ ...d, kind: i ? 'branch' : KINDS.includes(kind) ? kind : 'main', from: 'control' }));
+          if (control.hasAttribute(P + 'needs-choice')) fromOptions.forEach(o => outcomes.push({ ...o }));
+          return {
+            el: control, number: control.hasAttribute(P + 'action') ? ++number : null,
+            label: attr(control, 'label') || text(control),
+            action: attr(control, 'action') || '', requires: attr(control, 'requires') || '', outcomes,
+          };
+        });
+      });
+      if (section.frames.length) sections.push(section);
+    });
+    const paths = [...document.querySelectorAll(sel('paths') + ' a')].map(a => ({
+      role: text(a), start: (a.getAttribute('href') || '').replace(/^#/, ''), caption: a.getAttribute('title') || '',
+    }));
+    // The controls that lead to a frame, one line per frame and label. A back control is a way out
+    // of its own screen, not a way into the flow, so it is not listed.
+    function incoming(id) {
+      const seen = new Set(), list = [];
+      sections.forEach(s => s.frames.forEach(from => {
+        if (from !== id) controls[from].forEach(c => c.outcomes.forEach(o => {
+          const key = from + '\n' + c.label;
+          if (o.frame !== id || o.kind === 'back' || seen.has(key)) return;
+          seen.add(key);
+          list.push({ from, label: c.label });
+        }));
+      }));
+      return list;
+    }
+    return { title: document.title, sections, frames, controls, paths, incoming };
+  }
+
   function startCanvas() { return null; }
 
 
