@@ -139,8 +139,50 @@
   // ==========================================================================
   // 3. Review
   // ==========================================================================
-  const reviewStore = { get: () => ({ comment: '', approved: false }), set() {}, all: () => ({}), clear() {}, onChange() {} };
-  function reviewText() { return ''; }
+  // Pages opened from files share one storage, so the key carries the board's own path.
+  const reviewStore = (() => {
+    const KEY = 'proto-canvas:review:' + location.pathname;
+    const listeners = [];
+    let memory = {};
+    try { memory = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { memory = {}; }
+    const save = () => {
+      try { localStorage.setItem(KEY, JSON.stringify(memory)); } catch { /* kept for this visit only */ }
+      listeners.forEach(fn => fn());
+    };
+    return {
+      get: id => ({ comment: '', approved: false, ...memory[id] }),
+      set(id, patch) {
+        const entry = { comment: '', approved: false, ...memory[id], ...patch };
+        if (entry.comment || entry.approved) memory[id] = { comment: entry.comment, approved: !!entry.approved };
+        else delete memory[id];
+        save();
+      },
+      all: () => JSON.parse(JSON.stringify(memory)),
+      clear() { memory = {}; save(); },
+      onChange(fn) { listeners.push(fn); },
+    };
+  })();
+
+  function reviewText() {
+    let file = location.pathname.split('/').pop();
+    try { file = decodeURIComponent(file); } catch { /* keep it as written */ }
+    const entries = reviewStore.all();
+    const line = (head, entry) => {
+      const comment = (entry.comment || '').replace(/\r?\n/g, ' ').trim();
+      return '- ' + head + ': ' + (entry.approved ? 'approved' : 'change') + (comment ? '. ' + comment : '');
+    };
+    const lines = ['Review of "' + document.title + '" (' + file + ')'];
+    const named = new Set();
+    boardOrder().forEach(el => {
+      const id = el.hasAttribute(P + 'frame') && el.id;
+      if (!id || named.has(id)) return;
+      named.add(id);
+      if (entries[id]) lines.push(line(id + ' "' + (el.getAttribute(P + 'name') || '') + '"', entries[id]));
+    });
+    const gone = Object.keys(entries).filter(id => !named.has(id));
+    if (gone.length) lines.push('Screens no longer on the board:', ...gone.map(id => line(id, entries[id])));
+    return lines.join('\n');
+  }
 
 
   // ==========================================================================
