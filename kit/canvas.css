@@ -267,10 +267,11 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 /* D. Top bar */
 /* ========================================================================== */
 /* Two halves. The left one (name, Canvas and Play, the role being played) takes the room that is
-   left, so a long name is cut and the role appears without moving a control. The right one keeps
+   left; the role's room is kept free in both modes, so a long name is cut the same way in each
+   and the role appears without moving a control. The right one keeps
    its own width; in a window too narrow for both it moves to a second line whole. */
 .proto-top { flex-wrap: wrap; row-gap: 8px; padding-block: 8px; }
-.proto-top-main { flex: 1 1 20em; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.proto-top-main { flex: 1 1 25em; display: flex; align-items: center; gap: 12px; min-width: 0; }
 .proto-top-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; max-width: 100%; }
 .proto-top-part { display: flex; align-items: center; gap: 8px; }
 .proto-top-part > .proto-switch + .proto-switch { margin-left: 6px; }
@@ -278,8 +279,12 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
   flex: 0 1 auto; display: block; min-width: 4em; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 14px; font-weight: 650; line-height: 1.3;
 }
-.proto-top-role { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--proto-ink-2); }
+.proto-top-role { flex: 1 0 7em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--proto-ink-2); }
 .proto-top-label { color: var(--proto-ink-2); }
+/* A switch that is on and cannot be used (Arrows, while playing) must not look live. */
+.proto-top-off { color: var(--proto-ink-3); cursor: default; }
+.proto-top-off > input:checked { border-color: var(--proto-edge); background: var(--proto-ground); }
+.proto-top-off > input:checked::before { background: var(--proto-edge); }
 
 /* Buttons that are one choice stand joined. */
 .proto-top-set { flex: none; display: inline-flex; }
@@ -304,7 +309,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-top-words { min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
 .proto-top-where { display: block; color: var(--proto-ink-3); }
 .proto-top-go { color: var(--proto-mark); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
-.proto-top-text { display: block; margin: 0; padding: .3em 1.25em 1.3em; color: var(--proto-ink-2); }
+.proto-top-text { display: block; margin: 0; padding: .4em 1.25em 1.3em; color: var(--proto-ink-2); }
 .proto-top-copy, .proto-top-ask { width: 27em; max-width: 100%; }
 .proto-top-area {
   display: block; width: calc(100% - 2.5em); margin: 0 1.25em .9em; padding: .6em .75em; border: 1px solid var(--proto-edge); border-radius: 2px;

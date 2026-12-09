@@ -1237,10 +1237,12 @@
       const playing = ui.mode() === 'play', dark = ui.theme() === 'dark';
       canvasButton.setAttribute('aria-pressed', String(!playing));
       playButton.setAttribute('aria-pressed', String(playing));
-      role.textContent = playing && ui.role() ? 'Playing as ' + ui.role() : '';
-      role.title = role.textContent;
+      const as = playing && ui.role() ? 'Playing as ' + ui.role() : '';
+      if (role.textContent !== as) role.textContent = role.title = as;   // a status is announced when written
       arrows.input.checked = ui.arrows();
       arrows.input.disabled = playing;   // play draws no arrows
+      arrows.label.classList.toggle('proto-top-off', playing);
+      arrows.label.title = playing ? 'Play draws no arrows' : 'The arrows between screens';
       markers.input.checked = ui.markers();
       sizeButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(ui.textSize() === i)));
       themeButton.textContent = dark ? 'Light theme' : 'Dark theme';
