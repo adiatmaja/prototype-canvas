@@ -912,7 +912,10 @@
       const v = viewport.getBoundingClientRect();
       const edge = (el, side) => (el.getClientRects().length ? el.getBoundingClientRect()[side] : null);
       const x = (edge(left, 'right') ?? v.left) - v.left, y = (edge(top, 'bottom') ?? v.top) - v.top;
-      return { x, y, w: (edge(right, 'left') ?? v.right) - v.left - x, h: v.height - y };
+      const w = (edge(right, 'left') ?? v.right) - v.left - x;
+      // Panels dragged wide in a narrow window leave too little between them: fit under them instead.
+      if (w < 200) return { x: 0, y, w: v.width, h: v.height - y };
+      return { x, y, w, h: v.height - y };
     }
     function fitBox(b, margin, smooth) {
       const a = clearArea(), w = a.w, h = a.h;
@@ -1283,8 +1286,8 @@
       input.type = 'checkbox';
       input.setAttribute('role', 'switch');
       input.addEventListener('change', () => ui[name](input.checked));
-      hint(label, words);
       label.append(input, text);
+      hint(label, words);   // after the append: the description goes on the switch itself
       return { label, input };
     };
     const arrows = toggle('Arrows', 'arrows', 'The arrows between screens');
@@ -1513,8 +1516,9 @@
       Object.keys(rows).forEach(f => { if (f === id) rows[f].setAttribute('aria-current', 'true'); else rows[f].removeAttribute('aria-current'); });
       if (!rows[id]) return;
       const panel = ui.left.getBoundingClientRect(), row = rows[id].getBoundingClientRect();
+      const foot = panel.bottom - 1.6 * (parseFloat(getComputedStyle(ui.left).fontSize) || 14);   // above the fade
       if (row.top < panel.top) ui.left.scrollTop -= panel.top - row.top + row.height;
-      else if (row.bottom > panel.bottom) ui.left.scrollTop += row.bottom - panel.bottom + row.height;
+      else if (row.bottom > foot) ui.left.scrollTop += row.bottom - foot + row.height;
     }
     // Two roles may start on one frame, so the path being played is known by its role.
     function playing() {

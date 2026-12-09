@@ -112,7 +112,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
   transition: background-color .2s, color .2s;   /* a change of theme */
 }
 .proto-top { grid-area: 1 / 1 / 2 / -1; display: flex; align-items: center; min-height: 48px; margin-bottom: 8px; }
-.proto-left, .proto-right { grid-row: 2; display: block; min-width: 0; overflow: auto; }
+.proto-left, .proto-right { grid-row: 2; display: block; min-width: 0; max-width: calc(50vw - 24px); overflow: auto; }   /* two panels dragged wide never run off a narrow window */
 .proto-left { grid-column: 1; }
 .proto-right { grid-column: 5; }
 /* Text size, three steps, for the two panels; the shared parts below are sized in em and follow. */
