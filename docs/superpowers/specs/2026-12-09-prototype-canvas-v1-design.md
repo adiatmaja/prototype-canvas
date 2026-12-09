@@ -1,6 +1,7 @@
 # prototype-canvas: design of the first version
 
-Status: written 2026-12-09, waiting for the owner's approval. Nothing is built yet.
+Status: approved by the owner on 2026-12-09. The light and dark theme was added by the owner after
+approval, the same day. The plan is `docs/superpowers/plans/2026-12-09-prototype-canvas-v1.md`.
 
 ## Intent
 
@@ -24,7 +25,8 @@ Nothing is installed and nothing is generated.
    board, check it and correct it. The rules travel with the kit.
 4. Nothing has to be kept in step by hand: sections, notes and play paths are read from the markup.
 5. The owner can review on the board and hand the result back to the agent as text.
-6. The repository works as a public showcase: a demo board of an invented app, and a README that
+6. **Light and dark theme with a switch (owner's requirement)**, for the canvas's own interface.
+7. The repository works as a public showcase: a demo board of an invented app, and a README that
    names the similar tools and says how this one differs.
 
 ## Non-goals for this version
@@ -182,6 +184,11 @@ line in `CHANGELOG.md`.
 | `data-proto-scroll` | The scrolling area of a phone screen: dragged with the pointer, with a marker when a numbered control is out of view |
 | `<img data-proto-shot>` with `<a data-proto-hotspot style="left:6%;top:59%;width:88%;height:6%">` | A screen shown as a picture, with a hotspot per control placed in percent of the picture |
 
+**Written by the kit on `<html>`**
+
+`data-proto-theme="light"` or `"dark"`: the theme in use. A board's stylesheet may read it; the kit
+itself never restyles a screen.
+
 **In the page's script**
 
 `window.protoCanvas` has `version`, `check()` (the list of faults, each with its level, frame id and
@@ -200,7 +207,14 @@ list (several values in `data-proto-to`), a field value per state (two fields wi
 Built by the kit around the board's frames; the board page holds none of it.
 
 - **Top bar**: the board's name, Canvas and Play, switches for arrows and markers, text size, the
-  zoom value with "fit", the check badge, and "Copy review".
+  theme switch, the zoom value with "fit", the check badge, and "Copy review".
+- **Theme**: light and dark, switched in the top bar. The first visit follows the system's
+  setting; the choice is then remembered. Both themes fill the same colour roles (ground, recessed
+  ground, three inks, hairline, control edge, one mark for selection and arrows, one for
+  branches), so nothing but the roles' values changes. The light theme draws on the `datasheet`
+  world of the owner's design reference and the dark theme on its `board` world. Every pair of
+  text and ground is measured with the WCAG formula in both themes, and the ratio is written
+  beside the value. Type is the system's own, because nothing is fetched.
 - **Left panel**: the sections and their frames, each with its status mark, and the play paths.
   Clicking a frame goes to it.
 - **Right panel**, for the selected frame: name, section, size and status; its note; its states;
@@ -314,8 +328,7 @@ The values are copied into `demo/app.css`; nothing is linked.
 - How the engine is split inside `canvas.js`, and every name that is not in the contract.
 - How the stylesheet reaches the shadow root. One constraint: a page opened from a file cannot
   `fetch` a file beside it, so the stylesheet cannot be read as text.
-- The exact look of the top bar and panels, within the draft's look: neutral greys, one blue for
-  selection and arrows, one red for branches.
+- The exact look of the top bar and panels, within the two themes above.
 - The wording of each fault message, and the demo's screens and copy.
 - Which other browsers the review covers. Chromium is required; Firefox and WebKit are driven too
   if their engines are installed, and the README says which were not.
