@@ -43,7 +43,97 @@
   // ==========================================================================
   // 2. Check
   // ==========================================================================
-  function check() { return []; }
+  // The page's elements with the frames' sections last. The canvas moves the sections into its host
+  // at the end of <body>; ordering by "inside a section or not" keeps the list the same either way.
+  function boardOrder() {
+    const all = [...document.querySelectorAll('*')];
+    const inSection = el => !!el.closest('[' + P + 'section]');
+    return all.filter(el => !inSection(el)).concat(all.filter(inSection));
+  }
+
+  function check() {
+    const faults = [];
+    const add = (level, frame, message) => faults.push({ level, frame: frame || null, message });
+    const words = (el, name) => (el.getAttribute(P + name) || '').split(/\s+/).filter(Boolean);
+    const short = text => { text = (text || '').replace(/\s+/g, ' ').trim(); return text.length > 40 ? text.slice(0, 39) + '…' : text; };
+    const name = el => short(el.getAttribute(P + 'name'));
+    const describe = (el, what) => {
+      const text = el === document.documentElement || el === document.body ? '' : short(el.getAttribute(P + 'label') || el.textContent);
+      return (what || el.tagName.toLowerCase()) + (text ? ' "' + text + '"' : '');
+    };
+    const frameName = el => (name(el) || el.id ? 'frame "' + (name(el) || el.id) + '"' : 'a frame with no id');
+
+    const elements = boardOrder();
+    const frames = elements.filter(el => el.hasAttribute(P + 'frame'));
+    const states = new Map();   // frame id -> its states, from the first frame with that id
+    const counts = new Map();
+    frames.forEach(el => {
+      if (!el.id) return;
+      counts.set(el.id, (counts.get(el.id) || 0) + 1);
+      if (!states.has(el.id)) states.set(el.id, words(el, 'states'));
+    });
+    const ownFrame = el => { const f = el.closest('[' + P + 'frame]'); return f && f.id ? f.id : null; };
+    const reached = new Set();
+
+    frames.forEach(el => {
+      const id = el.id || null;
+      if (!id) add('error', null, (name(el) ? frameName(el) : 'a frame') + ' has no id');
+      else if (counts.get(id) > 1 && frames.find(f => f.id === id) === el) add('error', id, counts.get(id) + ' frames have the id "' + id + '"');
+      if (!name(el)) add('error', id, frameName(el) + ' has no data-proto-name');
+      if (!el.closest('[' + P + 'section]')) add('error', id, frameName(el) + ' is outside every section');
+      const size = el.getAttribute(P + 'frame');
+      if (!parseSize(size)) add('error', id, frameName(el) + ' has the size "' + size + '"; use phone, desktop or WIDTHxHEIGHT');
+      if (el.hasAttribute(P + 'status') && !STATUSES.includes(el.getAttribute(P + 'status')))
+        add('error', id, frameName(el) + ' has the status "' + el.getAttribute(P + 'status') + '"; use ' + STATUSES.join(', '));
+      if (el.hasAttribute(P + 'below') && !counts.has(el.getAttribute(P + 'below')))
+        add('error', id, frameName(el) + ' is placed below "' + el.getAttribute(P + 'below') + '", which is not a frame');
+    });
+
+    elements.forEach(el => {
+      const frame = ownFrame(el);
+      const listed = frame ? states.get(frame) : [];
+      [['when', 'is shown'], ['off-when', 'is disabled']].forEach(([attr, verb]) => words(el, attr).forEach(state => {
+        if (!listed.includes(state)) add('error', frame, describe(el) + ' ' + verb + ' in the state "' + state + '", which this frame does not list');
+      }));
+      [['to', null], ['option', 'option']].forEach(([attr, what]) => {
+        parseDestinations(el.getAttribute(P + attr), frame).forEach(dest => {
+          if (!dest.frame || !counts.has(dest.frame)) {
+            add('error', frame, describe(el, what) + ' goes to "' + (dest.frame || '@' + (dest.state || '')) + '", which is not a frame');
+            return;
+          }
+          if (dest.frame !== frame) reached.add(dest.frame);
+          if (dest.state && !states.get(dest.frame).includes(dest.state))
+            add('error', frame, describe(el, what) + ' opens "' + dest.frame + '" in the state "' + dest.state + '", which that frame does not list');
+        });
+      });
+      if (el.hasAttribute(P + 'kind') && !KINDS.includes(el.getAttribute(P + 'kind')))
+        add('error', frame, describe(el) + ' has the kind "' + el.getAttribute(P + 'kind') + '"; use ' + KINDS.join(' or '));
+      [...el.attributes].forEach(a => {
+        const rest = a.name.startsWith(P) ? a.name.slice(P.length) : null;
+        if (rest !== null && !BOARD_ATTRS.includes(rest) && !KIT_ATTRS.includes(rest))
+          add('error', frame, (el.hasAttribute(P + 'frame') ? frameName(el) : describe(el)) + ' has ' + a.name + ', which is not in the contract');
+      });
+    });
+
+    const links = elements.filter(el => el.matches('[' + P + 'paths] a'));
+    if (!links.length) add('error', null, 'the board has no play path: add <a href="#frame-id">Role</a> inside <nav data-proto-paths>');
+    links.forEach(a => {
+      const start = (a.getAttribute('href') || '').replace(/^#/, '');
+      if (counts.has(start)) reached.add(start);
+      else add('error', null, 'path "' + short(a.textContent) + '" starts on "' + start + '", which is not a frame');
+    });
+
+    counts.forEach((n, id) => {
+      if (!reached.has(id)) add('warning', id, frameName(frames.find(f => f.id === id)) + ' is reached by no arrow and starts no path');
+    });
+
+    [...document.body.children].forEach(el => {
+      if (el.matches('script, style, link, template, [' + P + 'paths], [' + P + 'section], [' + P + 'frame]') ||
+          el.shadowRoot || el.querySelector('[' + P + 'frame]')) return;
+      add('warning', null, describe(el) + ' is outside every frame, so it is not shown');
+    });
+    return faults;
+  }
 
 
   // ==========================================================================
