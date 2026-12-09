@@ -78,8 +78,8 @@
 [data-proto-frame] .tl-btn.is-primary:hover { border-color: var(--ink-2); background: var(--ink-2); }
 [data-proto-frame] .tl-btn:disabled,
 [data-proto-frame] .tl-btn.is-primary:disabled {
-  border-color: var(--shade);
-  background: var(--shade);
+  border: 1px dashed var(--edge);
+  background: transparent;
   color: var(--ink-3);
   cursor: not-allowed;
 }
@@ -95,7 +95,7 @@
   font: 400 18px/1.4 var(--mono);
 }
 [data-proto-frame] textarea.tl-space { height: auto; padding: 12px; resize: none; }
-[data-proto-frame] .tl-space:hover { box-shadow: inset 0 -2px 0 var(--edge); }
+[data-proto-frame] .tl-space:hover:not(:focus-visible) { box-shadow: inset 0 -2px 0 var(--edge); }
 [data-proto-frame] .tl-space::placeholder { color: var(--ink-3); font-family: var(--sans); font-size: 16px; }
 
 /* A value somebody entered, read back: white, in the hand's face, its unit after it. */
@@ -124,8 +124,16 @@
 [data-proto-frame] .tl-opt:hover { background: var(--ground-hi); }
 [data-proto-frame] .tl-opt[data-proto-chosen] { border-color: var(--ink); background: var(--ink); color: var(--space); }
 
-[data-proto-frame] .tl-check { display: flex; align-items: center; gap: 12px; min-height: var(--ctl); cursor: pointer; }
-[data-proto-frame] .tl-check input { flex: none; width: 24px; height: 24px; accent-color: var(--ink); }
+/* A check: the form's box, marked with an X when it is done. */
+[data-proto-frame] .tl-check { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--ctl); padding: 0; border: 0; background: transparent; text-align: left; }
+[data-proto-frame] .tl-check::before { content: ""; flex: none; width: 24px; height: 24px; border: 1px solid var(--edge); background: var(--space); }
+[data-proto-frame] .tl-check[data-proto-chosen]::before {
+  border-color: var(--ink);
+  background:
+    linear-gradient(45deg, transparent 44%, var(--ink) 44% 56%, transparent 56%),
+    linear-gradient(-45deg, transparent 44%, var(--ink) 44% 56%, transparent 56%),
+    var(--space);
+}
 
 /* ---------- The devices of the form ---------- */
 /* An item: its number in reverse print, the question in bold, the answer under it. */
@@ -146,6 +154,8 @@
 [data-proto-frame] .tl-q { font-size: 17px; font-weight: 700; line-height: 28px; }
 [data-proto-frame] .tl-item > .tl-instr { margin-top: 2px; }
 [data-proto-frame] .tl-ans { margin-top: 12px; }
+/* On a phone the answers take the full width; only the question stands beside its number. */
+[data-proto-frame="phone"] .tl-item > .tl-ans { margin-left: -40px; }
 /* One note line under an answer, always there, so a flag never moves what follows. */
 [data-proto-frame] .tl-note { min-height: 21px; margin-top: 8px; font-size: 14px; line-height: 21px; color: var(--ink-2); }
 
@@ -171,7 +181,6 @@
 /* Rows: a hairline between them, the whole row one target. */
 [data-proto-frame] .tl-group { padding: 10px 0 8px; border-top: 2px solid var(--ink); }
 [data-proto-frame] .tl-rows + .tl-group { margin-top: 24px; }
-[data-proto-frame] .tl-rows > * + * { border-top: 1px solid var(--rule); }
 [data-proto-frame] .tl-row {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -184,6 +193,7 @@
   background: transparent;
   text-align: left;
 }
+[data-proto-frame] .tl-rows > .tl-row + .tl-row { border-top: 1px solid var(--rule); }
 [data-proto-frame] button.tl-row:hover { background: var(--ground-hi); }
 [data-proto-frame] .tl-row b { font-weight: 600; }
 [data-proto-frame] .tl-row .tl-sub { grid-column: 1; color: var(--ink-3); font-size: 14px; line-height: 21px; }
@@ -218,6 +228,7 @@
 [data-proto-frame] .tl-search { flex: none; padding: 16px var(--pad); border-bottom: 1px solid var(--rule); }
 [data-proto-frame] .tl-block { margin-top: 32px; }
 [data-proto-frame] .tl-block > h2 { margin-bottom: 8px; }
+[data-proto-frame] .tl-block > p + p { margin-top: 20px; }
 [data-proto-frame] .tl-lead { font-size: 17px; }
 
 /* The member card, drawn where the member signs in, so the number is easy to find. */
@@ -225,8 +236,7 @@
   width: 232px;
   margin: 32px 0;
   padding: 16px 16px 14px;
-  background: var(--space);
-  box-shadow: 0 0 0 1px rgba(15, 47, 57, 0.14), 0 4px 14px rgba(15, 47, 57, 0.16);
+  border: 1px solid var(--edge);
   font-size: 14px;
   line-height: 1.4;
 }

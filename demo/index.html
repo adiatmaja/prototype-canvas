@@ -69,7 +69,7 @@
       </div>
       <h2 class="tl-group">Garden and ladders</h2>
       <div class="tl-rows">
-        <div class="tl-row"><b>Extension ladder, 6 m</b><span class="tl-sub">Rack by the door</span><span class="tl-status is-out">Out, overdue</span></div>
+        <div class="tl-row"><b>Extension ladder, 6 m</b><span class="tl-sub">Rack by the door</span><span class="tl-status is-flag">Overdue</span></div>
         <div class="tl-row"><b>Hedge trimmer</b><span class="tl-sub">Shelf E2</span><span class="tl-status">Free</span></div>
         <div class="tl-row"><b>Wheelbarrow</b><span class="tl-sub">Yard</span><span class="tl-status">Free</span></div>
       </div>
@@ -171,7 +171,7 @@
     <div class="tl-sheet" data-proto-when="check">
       <div>
         <h2>Send this request?</h2>
-        <p>The tool is not held for you until the desk says yes. To change the request after sending, cancel it and ask again.</p>
+        <p>The tool is not held for you until the desk says yes. To change it after sending, ask at the desk.</p>
         <dl class="tl-ident">
           <dt>Tool</dt><dd>Hammer drill, 800 W</dd>
           <dt>Collect</dt><dd>Fri 15 May, 9 to 1</dd>
@@ -197,7 +197,8 @@
       <h1>A longer loan</h1>
     </header>
     <div class="tl-body">
-      <p class="tl-lead">A week is the usual loan, so that the next neighbour is not kept waiting. The desk can agree to two.</p>
+      <p class="tl-lead"><b>Hammer drill, 800 W</b> <span class="tl-quiet">tag <span class="tl-mono">0412</span></span></p>
+      <p>A week is the usual loan, so that the next neighbour is not kept waiting. The desk can agree to two.</p>
       <div class="tl-block">
         <label class="tl-q" for="m-why">What is the job?</label>
         <p class="tl-instr tl-small">A line or two is enough.</p>
@@ -209,7 +210,7 @@
       <button class="tl-btn is-primary is-wide" type="button" data-proto-to="m-sent" data-proto-needs-input="#m-why"
               data-proto-action="Sends the request with the reason"
               data-proto-requires="Disabled until a reason is written">Send to the desk</button>
-      <p class="tl-note">Asking for two weeks, back by Fri 29 May.</p>
+      <p class="tl-note">Back by Fri 29 May, if the desk agrees.</p>
     </footer>
   </section>
 
@@ -380,7 +381,7 @@
                 <li><span>Extension ladder, 6 m</span><span class="tl-status is-flag">2 days late</span></li>
                 <li><span>Orbital sander</span><span class="tl-status is-out">Due Sat 16 May</span></li>
               </ul>
-              <p class="tl-note is-flag">The ladder was due Tue 12 May. No message from the member yet.</p>
+              <p class="tl-note">The ladder was due Tue 12 May. No message from the member yet.</p>
             </div>
             <div class="tl-office">
               <h2>Office use only</h2>
@@ -402,12 +403,12 @@
     <template data-proto-note>A small window over the request. A decline never goes out bare: the desk picks the reason, and the member reads it in the text message. One reason at a time; the button waits for it.</template>
     <div class="tl-dialog">
       <h1>Decline request <span class="tl-mono">0931</span></h1>
-      <p class="tl-quiet">Odile Marsh, hammer drill. She reads the reason you pick.</p>
+      <p class="tl-quiet">Odile Marsh, hammer drill. The reason goes into her text message.</p>
       <div class="tl-opts is-list">
-        <button class="tl-opt" type="button" data-proto-option>A tool she has is late: bring it back first</button>
+        <button class="tl-opt" type="button" data-proto-option>A late tool has to come back first</button>
         <button class="tl-opt" type="button" data-proto-option>The tool is away for repair</button>
         <button class="tl-opt" type="button" data-proto-option>The tool is promised to a workshop that week</button>
-        <button class="tl-opt" type="button" data-proto-option>Another reason: I will call her</button>
+        <button class="tl-opt" type="button" data-proto-option>Another reason, and the desk will call</button>
       </div>
       <div class="tl-acts">
         <button class="tl-btn" type="button" data-proto-to="d-request" data-proto-kind="back">Back to the request</button>
@@ -419,7 +420,7 @@
   </section>
 
   <section id="d-handover" data-proto-frame="desktop" data-proto-name="Handover">
-    <template data-proto-note>Friday at the desk, the member in front of it. Three steps in the order they happen. The note on the tool's condition is the one thing that must be written: it is read again when the tool comes back.</template>
+    <template data-proto-note>Friday at the desk, the member in front of it. Three steps in the order they happen. The loan cannot start until each check is marked and the tool's condition is written: that note is read again when the tool comes back.</template>
     <header class="tl-top">
       <b>Fennick Row Tool Library</b>
       <nav>
@@ -447,13 +448,13 @@
           <div class="tl-item">
             <span class="tl-bubble">1</span>
             <p class="tl-q">The card</p>
-            <label class="tl-check"><input type="checkbox"> The number on her card is <span class="tl-mono">2291</span></label>
+            <div class="tl-ans"><button class="tl-check" type="button" data-proto-option>The number on her card is <span class="tl-mono">2291</span></button></div>
           </div>
           <div class="tl-item">
             <span class="tl-bubble">2</span>
             <p class="tl-q">The case, opened together</p>
-            <label class="tl-check"><input type="checkbox"> Five masonry bits, depth stop, side handle, chuck key</label>
-            <label class="tl-check"><input type="checkbox"> Ear defenders from the hook</label>
+            <div class="tl-ans"><button class="tl-check" type="button" data-proto-option>Five masonry bits, depth stop, side handle, chuck key</button></div>
+            <div><button class="tl-check" type="button" data-proto-option>Ear defenders from the hook</button></div>
           </div>
           <div class="tl-item">
             <span class="tl-bubble">3</span>
@@ -464,9 +465,9 @@
           <div class="tl-office">
             <h2>Office use only</h2>
             <div class="tl-acts">
-              <button class="tl-btn is-primary" type="button" data-proto-to="d-returns" data-proto-needs-input="#d-cond"
+              <button class="tl-btn is-primary" type="button" data-proto-to="d-returns" data-proto-needs-choice="3" data-proto-needs-input="#d-cond"
                       data-proto-action="Starts the loan; the tool now shows under Returns"
-                      data-proto-requires="Disabled until the condition is written">Start the loan</button>
+                      data-proto-requires="Disabled until the three checks are marked and the condition is written">Start the loan</button>
               <button class="tl-btn" type="button" data-proto-to="d-request" data-proto-kind="back">Back to the request</button>
             </div>
           </div>
