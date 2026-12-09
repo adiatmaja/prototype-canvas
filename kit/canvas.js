@@ -435,6 +435,7 @@
     el.style.maxHeight = Math.max(80, below ? roomBelow : roomAbove) + 'px';
     el.style.left = clamp(a.left, 8, Math.max(8, window.innerWidth - w - 8)) + 'px';
     el.style.top = (below ? a.bottom + 6 : Math.max(8, a.top - Math.min(h, roomAbove) - 6)) + 'px';
+    el.classList.toggle('proto-up', !below);
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('pointerdown', onPress, true);
     const first = el.querySelector('button, [href], input, textarea, select, [tabindex]');
@@ -645,6 +646,7 @@
         const p = pos[id], s = size[id], o = parts[id];
         o.box.style.cssText = `left:${p.x}px;top:${p.y}px;width:${s.w}px;height:${s.h}px`;
         o.name.style.cssText = `left:${p.x}px;top:${p.y}px;max-width:calc(${s.w + GAP}px - 8px / var(--proto-k))`;
+        o.box.classList.toggle('proto-current', playing && id === current && !isPhone(id));
         if (!o.states) return;
         o.states.hidden = playing && id !== current;
         o.states.classList.toggle('proto-above', playing);
@@ -905,15 +907,23 @@
       over.classList.toggle('proto-tiny', cam.k < 0.15);
       if (cam.k !== shownZoom) { shownZoom = cam.k; emit('zoom', cam.k); }
     }
+    // The bar and the panels float over the canvas: the part of the viewport they leave uncovered.
+    function clearArea() {
+      const v = viewport.getBoundingClientRect();
+      const edge = (el, side) => (el.getClientRects().length ? el.getBoundingClientRect()[side] : null);
+      const x = (edge(left, 'right') ?? v.left) - v.left, y = (edge(top, 'bottom') ?? v.top) - v.top;
+      return { x, y, w: (edge(right, 'left') ?? v.right) - v.left - x, h: v.height - y };
+    }
     function fitBox(b, margin, smooth) {
-      const w = viewport.clientWidth, h = viewport.clientHeight;
-      if (!ready || !w || !h) return;
+      const a = clearArea(), w = a.w, h = a.h;
+      if (!ready || w <= 0 || h <= 0) return;
       const k = clamp(Math.min(1, (w - 2 * margin) / b.w, (h - 2 * margin) / b.h), 0.03, 4);
-      cam = { k, x: (w - b.w * k) / 2 - b.x * k, y: (h - b.h * k) / 2 - b.y * k };
+      cam = { k, x: a.x + (w - b.w * k) / 2 - b.x * k, y: a.y + (h - b.h * k) / 2 - b.y * k };
       apply(smooth);
     }
-    function zoomAt(f, px = viewport.clientWidth / 2, py = viewport.clientHeight / 2) {
+    function zoomAt(f, px, py) {
       if (!ready) return;
+      if (px == null) { const a = clearArea(); px = a.x + a.w / 2; py = a.y + a.h / 2; }
       const k = clamp(cam.k * f, 0.03, 4);
       cam = { k, x: px - (px - cam.x) * k / cam.k, y: py - (py - cam.y) * k / cam.k };
       apply();
@@ -926,7 +936,8 @@
       const b = sectionBox(board.sections[0]);
       fitBox({ ...b, y: b.y - 60, h: b.h + 60 }, 40, false);
       if (cam.k >= 0.18) return;
-      cam = { k: 0.25, x: 40 - b.x * 0.25, y: 72 - b.y * 0.25 };
+      const a = clearArea();
+      cam = { k: 0.25, x: a.x + 40 - b.x * 0.25, y: a.y + 72 - b.y * 0.25 };
       apply();
     }
 
@@ -1134,7 +1145,8 @@
     });
     world.addEventListener('scroll', redraw, true);   // scrolling inside a frame moves its controls
     window.addEventListener('load', redraw);          // so does a picture that arrives late
-    new ResizeObserver(() => { if (ready && mode === 'play') fitPlay(); }).observe(viewport);
+    const resized = new ResizeObserver(() => { if (ready && mode === 'play') fitPlay(); });
+    [viewport, top, left, right].forEach(el => resized.observe(el));
 
     // ---------- Links: #frame-id selects a frame, #play:frame-id plays from it ----------
     function openLink() {
@@ -1204,30 +1216,65 @@
       const el = make('div', 'proto-top-set');
       el.setAttribute('role', 'group');
       el.setAttribute('aria-label', label);
+      el.style.setProperty('--proto-n', buttons.length);
       el.append(...buttons);
       return el;
+    };
+    const sign = (className, shapes) => {
+      const svg = document.createElementNS(SVG, 'svg');
+      svg.setAttribute('class', className);
+      svg.setAttribute('viewBox', '0 0 16 16');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.innerHTML = shapes;
+      return svg;
+    };
+    // One tooltip for the bar: the hint of the control pointed at or reached with the keyboard.
+    const tip = make('div', 'proto-tip'), hints = new WeakMap();
+    tip.hidden = true;
+    tip.setAttribute('aria-hidden', 'true');
+    ui.top.parentNode.appendChild(tip);
+    const hint = (el, words) => {
+      if (words !== el.getAttribute('aria-label')) (el.querySelector('input') || el).setAttribute('aria-description', words);
+      if (hints.has(el)) { hints.set(el, words); return; }
+      hints.set(el, words);
+      const hide = () => { tip.hidden = true; };
+      const show = () => {
+        tip.textContent = hints.get(el);
+        tip.hidden = false;
+        const a = el.getBoundingClientRect(), w = tip.offsetWidth;
+        tip.style.left = clamp(a.left + a.width / 2 - w / 2, 8, Math.max(8, window.innerWidth - w - 8)) + 'px';
+        tip.style.top = a.bottom + 8 + 'px';
+      };
+      el.addEventListener('pointerenter', show);
+      el.addEventListener('pointerleave', hide);
+      el.addEventListener('pointerdown', hide);
+      el.addEventListener('focus', e => { if (e.target.matches(':focus-visible')) show(); }, true);
+      el.addEventListener('blur', hide, true);
+      el.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
     };
 
     // ---------- The board's name, Canvas and Play ----------
     const title = make('h1', 'proto-top-title', board.title || 'Untitled board');
     title.title = title.textContent;
     const canvasButton = button('Canvas'), playButton = button('Play');
-    canvasButton.title = 'Every screen and its arrows (Escape)';
+    playButton.prepend(sign('proto-top-glyph', '<path d="M4 2.2v11.6L13.8 8z" fill="currentColor"/>'));
+    hint(canvasButton, 'Every screen and its arrows (Escape)');
     // A path that points at no frame cannot be played; the check reports it.
     const firstPath = board.paths.find(p => board.frames[p.start]) || {};
-    playButton.title = firstPath.role ? 'One screen at a time, as ' + firstPath.role : 'One screen at a time';
+    hint(playButton, firstPath.role ? 'One screen at a time, as ' + firstPath.role : 'One screen at a time');
+    const modeSet = set('Mode', canvasButton, playButton);
     canvasButton.addEventListener('click', () => ui.stop());
     playButton.addEventListener('click', () => { if (ui.mode() !== 'play') ui.play(firstPath.start, firstPath.role); });
     const role = make('span', 'proto-top-role');
     role.setAttribute('role', 'status');
 
     // ---------- What the canvas shows ----------
-    const toggle = (text, name, hint) => {
+    const toggle = (text, name, words) => {
       const label = make('label', 'proto-switch'), input = make('input');
       input.type = 'checkbox';
       input.setAttribute('role', 'switch');
       input.addEventListener('change', () => ui[name](input.checked));
-      label.title = hint;
+      hint(label, words);
       label.append(input, text);
       return { label, input };
     };
@@ -1238,7 +1285,7 @@
       const b = button('');
       b.appendChild(make('span', null, 'A'));
       b.setAttribute('aria-label', name + ' text in the side panels');
-      b.title = name + ' text in the side panels';
+      hint(b, name + ' text in the side panels');
       b.addEventListener('click', () => { ui.textSize(i); sync(); });
       return b;
     });
@@ -1248,26 +1295,40 @@
     const themeButton = button('', 'proto-top-theme');
     themeButton.addEventListener('click', () => ui.theme(ui.theme() === 'dark' ? 'light' : 'dark'));
 
+    const SUN = '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>';
+    const MOON = '<path d="M13.4 9.6A5.6 5.6 0 0 1 6.4 2.6a5.6 5.6 0 1 0 7 7z"/>';
+    const themeSign = sign('', '');
+    themeSign.setAttribute('fill', 'none');
+    themeSign.setAttribute('stroke', 'currentColor');
+    themeSign.setAttribute('stroke-width', '1.4');
+    themeSign.setAttribute('stroke-linecap', 'round');
+    themeSign.setAttribute('stroke-linejoin', 'round');
+    themeButton.appendChild(themeSign);
+
     const zoom = make('span', 'proto-top-zoom');
-    zoom.title = 'Zoom: Control and scroll, or + and -';
+    hint(zoom, 'Zoom: Control and scroll, or + and -');
     const fitButton = button('Fit');
-    fitButton.title = 'Fit to the window (Shift+1)';
+    hint(fitButton, 'Fit to the window (Shift+1)');
     fitButton.addEventListener('click', () => ui.fit());
 
     function sync() {
       const playing = ui.mode() === 'play', dark = ui.theme() === 'dark';
       canvasButton.setAttribute('aria-pressed', String(!playing));
       playButton.setAttribute('aria-pressed', String(playing));
+      modeSet.style.setProperty('--proto-at', playing ? 1 : 0);
       const as = playing && ui.role() ? 'Playing as ' + ui.role() : '';
       if (role.textContent !== as) role.textContent = role.title = as;   // a status is announced when written
       arrows.input.checked = ui.arrows();
       arrows.input.disabled = playing;   // play draws no arrows
       arrows.label.classList.toggle('proto-top-off', playing);
-      arrows.label.title = playing ? 'Play draws no arrows' : 'The arrows between screens';
+      hint(arrows.label, playing ? 'Play draws no arrows' : 'The arrows between screens');
       markers.input.checked = ui.markers();
       sizeButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(ui.textSize() === i)));
-      themeButton.textContent = dark ? 'Light theme' : 'Dark theme';
-      themeButton.title = 'Switch to the ' + (dark ? 'light' : 'dark') + ' theme';
+      sizeSet.style.setProperty('--proto-at', ui.textSize());
+      // The sign shows what a press gives; the name says it in words, and the tooltip shows them.
+      themeButton.setAttribute('aria-label', dark ? 'Light theme' : 'Dark theme');
+      hint(themeButton, dark ? 'Light theme' : 'Dark theme');
+      themeSign.innerHTML = dark ? SUN : MOON;
       zoom.textContent = Math.round(ui.zoom() * 100) + '%';
     }
     ['mode', 'zoom', 'theme'].forEach(type => ui.on(type, sync));
@@ -1278,7 +1339,7 @@
     const badge = button(faults.length
       ? [errors && count(errors, 'error'), warnings && count(warnings, 'warning')].filter(Boolean).join(', ') : 'No faults');
     if (errors) badge.prepend(make('span', 'proto-top-alert'));
-    badge.title = 'What the board\'s check of itself found';
+    hint(badge, 'What the board\'s check of itself found');
     badge.setAttribute('aria-haspopup', 'true');
     badge.addEventListener('click', () => {
       const box = make('div', 'proto-top-faults');
@@ -1300,11 +1361,11 @@
     });
 
     // ---------- The review ----------
-    const copyButton = button(''), copyWords = make('span', null, 'Copy review'), copyCount = make('span', 'proto-top-count');
+    const copyButton = button('', 'proto-strong'), copyWords = make('span', null, 'Copy review'), copyCount = make('span', 'proto-top-count');
     copyWords.setAttribute('aria-live', 'polite');
     copyButton.append(copyWords, copyCount);
-    copyButton.title = 'Copy every comment and approval as text, to hand back to whoever builds the board';
-    const clearButton = button('Clear review');
+    hint(copyButton, 'Copy every comment and approval as text, to hand back to whoever builds the board');
+    const clearButton = button('Clear review', 'proto-plain');
     const reviewed = () => Object.keys(reviewStore.all()).length;
     function syncReview() {
       const n = reviewed();
@@ -1340,7 +1401,7 @@
 
     clearButton.addEventListener('click', () => {
       const box = make('div', 'proto-top-ask'), actions = make('div', 'proto-top-actions');
-      const keep = button('Keep the review'), go = button('Clear the review');
+      const keep = button('Keep the review'), go = button('Clear the review', 'proto-strong');
       box.append(make('div', 'proto-heading', 'Clear the review of ' + count(reviewed(), 'screen') + '?'),
         make('p', 'proto-top-text', 'Every comment and approval typed on this board is removed. This cannot be undone.'), actions);
       actions.append(keep, go);
@@ -1350,7 +1411,7 @@
     });
 
     const main = make('div', 'proto-top-main'), tools = make('div', 'proto-top-tools');
-    main.append(title, set('Mode', canvasButton, playButton), role);
+    main.append(title, modeSet, role);
     tools.append(part(arrows.label, markers.label), part(make('span', 'proto-top-label', 'Text'), sizeSet), themeButton,
       part(zoom, fitButton), badge, part(copyButton, clearButton));
     ui.top.append(main, tools);
