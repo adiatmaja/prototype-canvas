@@ -246,6 +246,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-no-markers .proto-marks { display: none; }
 .proto-far .proto-number, .proto-far .proto-pill { display: none; }
 .proto-tiny .proto-name-text, .proto-tiny .proto-name .proto-ask, .proto-tiny .proto-arrow-dot { display: none; }
+.proto-tiny .proto-section-name { transform: translateY(calc(-100% - 28px / var(--proto-k))); }   /* clear of the row of status marks */
 
 /* Arrows. A line keeps its width on screen; the dot marks the control it leaves, the head the frame it enters. */
 .proto-arrows { position: absolute; left: 0; top: 0; z-index: 1; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
@@ -253,6 +254,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-arrow.proto-branch { color: var(--proto-branch); }
 .proto-arrow-line { fill: none; stroke: currentColor; stroke-width: calc(2px / var(--proto-k)); }
 .proto-arrow-halo { fill: none; stroke: var(--proto-ground); stroke-width: calc(5px / var(--proto-k)); }
+.proto-arrow-inside { stroke-width: calc(3.5px / var(--proto-k)); }   /* over the screen itself: thin, so the words under it stay readable */
 .proto-arrow-head { fill: currentColor; stroke: var(--proto-ground); stroke-width: 1; paint-order: stroke; }
 .proto-arrow-dot { fill: var(--proto-ground); stroke: currentColor; stroke-width: 1.75; }
 .proto-arrow.proto-back .proto-arrow-line { stroke-dasharray: calc(6px / var(--proto-k)) calc(5px / var(--proto-k)); }

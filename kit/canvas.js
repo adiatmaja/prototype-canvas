@@ -723,6 +723,15 @@
       const z = p[p.length - 1], y = p[p.length - 2] || z;
       return { d: d + `L${z.x} ${z.y}`, start: p[0], end: z, angle: Math.atan2(z.y - y.y, z.x - y.x) * 180 / Math.PI };
     }
+    // A route as drawn. Its first stretch, from the control to the edge of its own frame, runs over
+    // the screen itself: there it gets a thin casing, and the wide one only from the edge on, so
+    // the arrow does not wipe out the words of the controls it passes.
+    function trace(points) {
+      const g = curve(points);
+      g.outside = curve(points.slice(1)).d;
+      g.inside = `M${points[0].x} ${points[0].y}L${points[1].x} ${points[1].y}`;
+      return g;
+    }
     // How an arrow reaches its frame: from the side when it is next door, else into the top or bottom edge.
     function approach(s, c) {
       const A = frameBox(c.from), T = frameBox(c.to), bf = bandOf(A), bt = bandOf(T);
@@ -742,7 +751,7 @@
         const edgeA = rightward ? A.x + A.w : A.x, edgeT = rightward ? T.x : T.x + T.w;
         const gx = (edgeA + edgeT) / 2 + alt(turn('gap' + Math.min(edgeA, edgeT))) * LANE;
         const ty = clamp(sy, T.y + 40, T.y + Math.min(T.h, 900) - 40);
-        return curve([{ x: x0, y: sy }, { x: edgeA, y: sy }, { x: gx, y: sy }, { x: gx, y: ty }, { x: edgeT, y: ty }]);
+        return trace([{ x: x0, y: sy }, { x: edgeA, y: sy }, { x: gx, y: sy }, { x: gx, y: ty }, { x: edgeT, y: ty }]);
       }
       const gOut = down ? bf : bf - 1;
       const gIn = bt === bf ? gOut : down ? bt - 1 : bt;
@@ -755,7 +764,7 @@
       // The second point is on the frame's edge: the curve starts only outside the frame itself.
       const start = [{ x: s.unseen ? (leftSide ? A.x : A.x + A.w) : clamp(leftSide ? s.x : s.x + s.w, A.x, A.x + A.w), y: sy }, { x: leftSide ? A.x : A.x + A.w, y: sy }, { x: ex, y: sy }, { x: ex, y: y1 }];
       const end = { x: tx, y: entersTop ? T.y : T.y + T.h };
-      if (gIn === gOut) return curve([...start, { x: tx, y: y1 }, end]);
+      if (gIn === gOut) return trace([...start, { x: tx, y: y1 }, end]);
       const y2 = laneIn(gIn);
       const all = board.sections.map(sectionBox);
       const farLeft = Math.min(...all.map(b => b.x)) - 60, farRight = Math.max(...all.map(b => b.x + b.w)) + 60;
@@ -766,7 +775,7 @@
       // Channels at the outer edges widen outwards; one in a gap alternates left and right of its middle.
       const m = turn('channel' + c0);
       const cx = c0 === farLeft ? c0 - m * LANE : c0 === farRight ? c0 + m * LANE : c0 + alt(m) * LANE;
-      return curve([...start, { x: cx, y: y1 }, { x: cx, y: y2 }, { x: tx, y: y2 }, end]);
+      return trace([...start, { x: cx, y: y1 }, { x: cx, y: y2 }, { x: tx, y: y2 }, end]);
     }
     function drawArrows() {
       used = {};
@@ -777,7 +786,7 @@
         if (!s) return null;
         // A control scrolled out of view sends its arrow from the frame's edge, level with where it left the view.
         const w = windowOf(c.from, c.control.el);
-        if (!inView(s, w)) s = { x: s.x, y: clamp(s.y + s.h / 2, w.y + 12, w.y + w.h - 12), w: s.w, h: 0, unseen: true };
+        if (!inView(s, w)) s = { x: s.x, y: clamp(s.y + s.h / 2, w.y + 40, w.y + w.h - 40), w: s.w, h: 0, unseen: true };
         return { c, s, ap: approach(s, c) };
       });
       const entries = {};
@@ -795,7 +804,7 @@
         const isLit = lit && lit.id === c.from && lit.number === c.control.number;
         const at = q => `style="transform:translate(${q.x}px,${q.y}px)`;
         out += `<g class="proto-arrow proto-${c.kind}${related ? ' proto-related' : selected ? ' proto-dim' : ''}${isLit ? ' proto-lit' : ''}">` +
-          `<path class="proto-arrow-halo" d="${g.d}"/><path class="proto-arrow-line" d="${g.d}"/>` +
+          `<path class="proto-arrow-halo" d="${g.outside}"/><path class="proto-arrow-halo proto-arrow-inside" d="${g.inside}"/><path class="proto-arrow-line" d="${g.d}"/>` +
           `<circle class="proto-arrow-dot" r="3.5" ${at(g.start)} scale(calc(1 / var(--proto-k)))"/>` +
           `<path class="proto-arrow-head" d="M1 0L-10 -5.5L-10 5.5z" ${at(g.end)} rotate(${g.angle}deg) scale(calc(1 / var(--proto-k)))"/></g>`;
       });
