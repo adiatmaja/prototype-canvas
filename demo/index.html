@@ -89,12 +89,12 @@
 
   <section id="m-tool" data-proto-frame="phone" data-proto-name="Tool page"
            data-proto-status="approved" data-proto-states="free out">
-    <template data-proto-note>One tool: where it lives, what comes in the case, and the one thing a neighbour should know before taking it home. When the tool is out the button stays in place, switched off, and the line under it says why.</template>
+    <template data-proto-note>One tool (the hammer drill when free, the cordless driver when out): where it lives, what comes in the case, and the one thing a neighbour should know before taking it home. When the tool is out the button stays in place, switched off, and the line under it says why.</template>
     <header class="tl-bar">
       <button class="tl-back" type="button" aria-label="Back to the tools" data-proto-to="m-browse" data-proto-kind="back" data-proto-label="Back">
         <svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>
       </button>
-      <h1>Hammer drill, 800 W</h1>
+      <h1><span data-proto-when="free">Hammer drill, 800 W</span><span data-proto-when="out">Cordless driver</span></h1>
     </header>
     <div class="tl-body">
       <p>
@@ -103,18 +103,20 @@
               data-proto-question="Should a member be able to join a waiting list for a tool that is out?">Out on loan, due back Thu 21 May</span>
       </p>
       <dl class="tl-ident">
-        <dt>Tag</dt><dd class="tl-mono">0412</dd>
-        <dt>Shelf</dt><dd class="tl-mono">B4</dd>
+        <dt>Tag</dt><dd class="tl-mono"><span data-proto-when="free">0412</span><span data-proto-when="out">0398</span></dd>
+        <dt>Shelf</dt><dd class="tl-mono"><span data-proto-when="free">B4</span><span data-proto-when="out">B2</span></dd>
         <dt>Loan</dt><dd>Up to 1 week; longer if the desk agrees</dd>
         <dt>Cost</dt><dd>Free for members</dd>
       </dl>
       <div class="tl-block">
         <h2>In the case</h2>
-        <p>Five masonry bits (5 to 10 mm), a depth stop, the side handle and the chuck key.</p>
+        <p data-proto-when="free">Five masonry bits (5 to 10 mm), a depth stop, the side handle and the chuck key.</p>
+        <p data-proto-when="out">Two batteries, the charger and a set of twelve driver bits.</p>
       </div>
       <div class="tl-block">
         <h2>Before you take it home</h2>
-        <p>It is loud. The ear defenders hang on the same hook: take them too. Brick and block only; for tile, borrow the tile bits from shelf B3.</p>
+        <p data-proto-when="free">It is loud. The ear defenders hang on the same hook: take them too. Brick and block only; for tile, borrow the tile bits from shelf B3.</p>
+        <p data-proto-when="out">Charge both batteries the evening before. It drives screws and drills wood; for brick, borrow the hammer drill instead.</p>
       </div>
     </div>
     <footer class="tl-foot">
@@ -129,7 +131,7 @@
   </section>
 
   <section id="m-ask" data-proto-frame="phone" data-proto-name="Ask to borrow"
-           data-proto-states="form check">
+           data-proto-status="design" data-proto-states="form check">
     <template data-proto-note>Two answers and the request is ready: the day to collect, and for how long. The button wakes up when both are given. A loan of a week or less goes to a last check before it is sent; a longer loan goes to a side screen first, because the desk wants a reason.</template>
     <header class="tl-bar">
       <button class="tl-back" type="button" aria-label="Back to the tool" data-proto-to="m-tool" data-proto-kind="back" data-proto-label="Back">
