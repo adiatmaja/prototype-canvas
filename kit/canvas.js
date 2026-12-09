@@ -628,7 +628,7 @@
       ids.forEach(id => {
         const p = pos[id], s = size[id], o = parts[id];
         o.box.style.cssText = `left:${p.x}px;top:${p.y}px;width:${s.w}px;height:${s.h}px`;
-        o.name.style.cssText = `left:${p.x}px;top:${p.y}px;max-width:${s.w}px`;
+        o.name.style.cssText = `left:${p.x}px;top:${p.y}px;max-width:calc(${s.w + GAP}px - 8px / var(--proto-k))`;
         if (!o.states) return;
         o.states.hidden = playing && id !== current;
         o.states.classList.toggle('proto-above', playing);
@@ -886,7 +886,7 @@
       // Zoomed far out, what could no longer be read steps back: first the numbers and the state
       // switches, then the names. The status marks stay at every zoom.
       over.classList.toggle('proto-far', cam.k < 0.4);
-      over.classList.toggle('proto-tiny', cam.k < 0.2);
+      over.classList.toggle('proto-tiny', cam.k < 0.15);
       if (cam.k !== shownZoom) { shownZoom = cam.k; emit('zoom', cam.k); }
     }
     function fitBox(b, margin, smooth) {
@@ -909,7 +909,7 @@
       if (cam.k >= 0.25) return;
       const b = sectionBox(board.sections[0]);
       fitBox({ ...b, y: b.y - 60, h: b.h + 60 }, 40, false);
-      if (cam.k >= 0.25) return;
+      if (cam.k >= 0.18) return;
       cam = { k: 0.25, x: 40 - b.x * 0.25, y: 72 - b.y * 0.25 };
       apply();
     }
@@ -1063,7 +1063,12 @@
     };
     viewport.addEventListener('pointerup', release);
     viewport.addEventListener('pointercancel', () => { drag = null; viewport.classList.remove('proto-dragging'); });
-    viewport.addEventListener('dblclick', e => { const name = e.target.closest('.proto-name'); if (name) focus(idOf.get(name)); });
+    // The press captured the pointer, so the event's target is the viewport: ask what lies under the pointer.
+    viewport.addEventListener('dblclick', e => {
+      const under = viewport.getRootNode().elementFromPoint(e.clientX, e.clientY);
+      const name = under && under.closest('.proto-name');
+      if (name) focus(idOf.get(name));
+    });
     viewport.addEventListener('pointerover', e => setHover(mode === 'canvas' ? frameAt(e.target) : null));
     viewport.addEventListener('pointerleave', () => setHover(null));
     const scrollsItself = el => {

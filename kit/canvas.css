@@ -113,8 +113,12 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-handle::after { content: ""; position: absolute; top: 0; bottom: 0; left: -2px; width: 3px; background: transparent; transition: background .11s; }
 .proto-handle:hover::after, .proto-handle:focus-visible::after, .proto-handle.proto-active::after { background: var(--proto-mark); }
 .proto-shell .proto-handle:focus-visible { outline: none; }
+/* A narrow window gives up the list of screens first; the notes and the review go last. */
 @media (max-width: 900px) {
-  .proto-left, .proto-right, .proto-handle { display: none; }
+  .proto-left, .proto-handle-left { display: none; }
+}
+@media (max-width: 600px) {
+  .proto-right, .proto-handle-right { display: none; }
 }
 
 /* The shared parts. Every region builds from these and defines no button, switch, list row or
