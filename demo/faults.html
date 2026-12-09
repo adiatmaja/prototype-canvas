@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<!--
+  Faults: one of each. This board is broken on purpose. It holds exactly one instance of every
+  error and warning the kit's check reports, each in or beside a frame whose name says which fault
+  it shows. The one exception is "the board has no play path": this board has a path, which points
+  nowhere. Opened, the check badge and `protoCanvas.check()` must list every fault here; the demo
+  board must list none. Do not copy this board: copy kit/starter.html.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faults: one of each</title>
+<link rel="stylesheet" href="../kit/canvas.css">
+<script src="../kit/canvas.js" defer></script>
+<style>
+  [data-proto-frame] { font: 15px/1.5 system-ui, sans-serif; color: #1d1d1f; background: #fff; }
+  [data-proto-frame] > div { padding: 24px 20px; }
+  [data-proto-frame] h1 { margin: 0 0 8px; font-size: 20px; }
+  [data-proto-frame] p { margin: 0 0 16px; }
+  [data-proto-frame] button { padding: 8px 14px; font: inherit; margin: 0 6px 8px 0; }
+</style>
+</head>
+<body>
+
+<!-- Error: a play path whose target is not a frame. -->
+<nav data-proto-paths>
+  <a href="#no-such-frame" title="Starts on a frame that does not exist">Visitor</a>
+</nav>
+
+<!-- Warning: content outside every frame (it is not shown). -->
+<p>Stray text outside every section and every frame.</p>
+
+<div data-proto-section="Faults">
+
+  <section id="f-hub" data-proto-frame="phone" data-proto-name="Hub: reaches the other frames">
+    <div>
+      <h1>Hub</h1>
+      <p>Each button leads to one faulty frame, so no other frame is unreached.</p>
+      <button data-proto-to="f-to-frame">Missing frame</button>
+      <button data-proto-to="f-to-state">Missing state</button>
+      <button data-proto-to="f-option-frame">Option, missing frame</button>
+      <button data-proto-to="f-option-state">Option, missing state</button>
+      <button data-proto-to="f-dup">Same id</button>
+      <button data-proto-to="f-noname">No name</button>
+      <button data-proto-to="f-outside">Outside</button>
+      <button data-proto-to="f-when">When</button>
+      <button data-proto-to="f-off-when">Off-when</button>
+      <button data-proto-to="f-below">Below</button>
+      <button data-proto-to="f-attr">Attribute</button>
+      <button data-proto-to="f-status">Status</button>
+      <button data-proto-to="f-kind">Kind</button>
+      <button data-proto-to="f-size">Size</button>
+    </div>
+  </section>
+
+  <section id="f-to-frame" data-proto-frame="phone" data-proto-name="Button goes to a missing frame">
+    <div><button data-proto-to="m-brwse">Sign in</button></div>
+  </section>
+
+  <section id="f-to-state" data-proto-frame="phone" data-proto-name="Button opens a state its target lacks">
+    <div><button data-proto-to="f-hub@missing">Open hub</button></div>
+  </section>
+
+  <section id="f-option-frame" data-proto-frame="phone" data-proto-name="Option goes to a missing frame">
+    <div>
+      <button data-proto-option="ghost-frame">Ghost option</button>
+    </div>
+  </section>
+
+  <section id="f-option-state" data-proto-frame="phone" data-proto-name="Option opens a state its target lacks">
+    <div>
+      <button data-proto-option="f-hub@absent">Absent-state option</button>
+    </div>
+  </section>
+
+  <section id="f-dup" data-proto-frame="phone" data-proto-name="Same id as the next frame">
+    <div><button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button></div>
+  </section>
+
+  <section id="f-dup" data-proto-frame="phone" data-proto-name="Same id as the previous frame">
+    <div><p>A second frame with the id f-dup.</p></div>
+  </section>
+
+  <section data-proto-frame="phone" data-proto-name="Frame with no id">
+    <div><p>This frame has no id, so nothing can link to it.</p></div>
+  </section>
+
+  <!-- Error: a frame with no data-proto-name. -->
+  <section id="f-noname" data-proto-frame="phone">
+    <div><h1>Frame with no name</h1></div>
+  </section>
+
+  <section id="f-when" data-proto-frame="phone" data-proto-name="When names a missing state" data-proto-states="empty">
+    <div><p data-proto-when="gone">Shown in a state the frame does not list.</p></div>
+  </section>
+
+  <section id="f-off-when" data-proto-frame="phone" data-proto-name="Off-when names a missing state" data-proto-states="empty">
+    <div><button data-proto-to="f-hub" data-proto-off-when="vanished">Continue</button></div>
+  </section>
+
+  <section id="f-below" data-proto-frame="phone" data-proto-name="Below names a missing frame" data-proto-below="no-frame-above">
+    <div><p>Meant to sit under a frame that does not exist.</p></div>
+  </section>
+
+  <section id="f-attr" data-proto-frame="phone" data-proto-name="Attribute not in the contract">
+    <div><button data-proto-to="f-hub" data-proto-lable="Hub">Hub</button></div>
+  </section>
+
+  <section id="f-status" data-proto-frame="phone" data-proto-name="Status not in the contract" data-proto-status="done">
+    <div><p>The status "done" is not in the contract.</p></div>
+  </section>
+
+  <section id="f-kind" data-proto-frame="phone" data-proto-name="Kind not in the contract">
+    <div><button data-proto-to="f-hub" data-proto-kind="sideways">Hub</button></div>
+  </section>
+
+  <section id="f-size" data-proto-frame="tablet" data-proto-name="Size not in the contract" style="width: 600px; height: 800px;">
+    <div><p>The size "tablet" is not in the contract.</p></div>
+  </section>
+
+  <section id="f-unreached" data-proto-frame="phone" data-proto-name="Reached by nothing">
+    <div><p>No arrow comes here and no path starts here.</p></div>
+  </section>
+
+</div>
+
+<!-- Error: a frame outside every section. -->
+<section id="f-outside" data-proto-frame="phone" data-proto-name="Outside every section">
+  <div><p>This frame sits outside every section.</p></div>
+</section>
+
+</body>
+</html>
