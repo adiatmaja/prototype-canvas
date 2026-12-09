@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<!-- prototype-canvas demo board. The rules for a board: ../kit/README.md -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tool Library: prototype</title>
+<link rel="stylesheet" href="../kit/canvas.css">
+<link rel="stylesheet" href="app.css">
+<script src="../kit/canvas.js" defer></script>
+</head>
+<body>
+
+<nav data-proto-paths>
+  <a href="#m-signin" title="Asks to borrow a hammer drill from the phone">Member</a>
+  <a href="#d-queue" title="Answers the request and hands the drill over at the desk">Desk staff</a>
+</nav>
+
+<!-- ====================================================================== -->
+<div data-proto-section="Member: phone">
+
+  <section id="m-signin" data-proto-frame="phone" data-proto-name="Sign in"
+           data-proto-status="built" data-proto-states="empty wrong">
+    <template data-proto-note>Members sign in with the four digits printed on their card: no password to forget. The button wakes up once the field holds something. A number the library does not know keeps the member here, with the reason under the field.</template>
+    <div class="tl-body tl-signin">
+      <h1>Fennick Row Tool Library</h1>
+      <p class="tl-lead">Borrow a tool for the week, free. Open Thursday to Saturday, 9 to 1.</p>
+      <div class="tl-card" aria-hidden="true">
+        <b>Fennick Row Tool Library</b>
+        <span>Card no. <i>0000</i></span>
+      </div>
+      <label class="tl-q" for="m-card">Card number</label>
+      <p class="tl-instr tl-small">The four digits on the front of your card.</p>
+      <div class="tl-ans"><input class="tl-space" id="m-card" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+      <p class="tl-note"><span class="tl-status is-flag" data-proto-when="wrong">Not on our list. Check the card.</span></p>
+      <button class="tl-btn is-primary is-wide" type="button"
+              data-proto-to="m-browse @wrong" data-proto-needs-input="#m-card"
+              data-proto-action="Checks the card number against the member list"
+              data-proto-requires="Disabled until the card number is typed">Sign in</button>
+      <p class="tl-small tl-quiet tl-end">No card yet? Bring a letter with your address to the desk. Joining takes five minutes.</p>
+    </div>
+  </section>
+
+  <section id="m-browse" data-proto-frame="phone" data-proto-name="Browse tools" data-proto-status="approved">
+    <template data-proto-note>Every tool the library owns, grouped the way the shelves are. A tool that is out says when it is due back, so a member can plan around it. The list scrolls; the search and the two destinations at the bottom stay put.</template>
+    <header class="tl-bar"><h1>Tools</h1></header>
+    <div class="tl-search">
+      <input class="tl-space" type="search" placeholder="Search 148 tools" aria-label="Search tools">
+    </div>
+    <div class="tl-body" data-proto-scroll>
+      <h2 class="tl-group">Drilling and fixing</h2>
+      <div class="tl-rows">
+        <button class="tl-row" type="button" data-proto-to="m-tool" data-proto-label="A tool that is free"
+                data-proto-action="Opens the tool's page">
+          <b>Hammer drill, 800 W</b><span class="tl-sub">Shelf B4</span><span class="tl-status">Free</span>
+        </button>
+        <button class="tl-row" type="button" data-proto-to="m-tool@out" data-proto-label="A tool that is out"
+                data-proto-action="Opens the tool's page, which says when it is due back">
+          <b>Cordless driver</b><span class="tl-sub">Shelf B2</span><span class="tl-status is-out">Back Thu 21 May</span>
+        </button>
+        <div class="tl-row"><b>Stud finder</b><span class="tl-sub">Shelf B1</span><span class="tl-status">Free</span></div>
+        <div class="tl-row"><b>Staple gun</b><span class="tl-sub">Shelf B1</span><span class="tl-status">Free</span></div>
+      </div>
+      <h2 class="tl-group">Cutting and sanding</h2>
+      <div class="tl-rows">
+        <div class="tl-row"><b>Tile cutter, 600 mm</b><span class="tl-sub">Shelf C3</span><span class="tl-status">Free</span></div>
+        <div class="tl-row"><b>Orbital sander</b><span class="tl-sub">Shelf C1</span><span class="tl-status is-out">Back Sat 16 May</span></div>
+        <div class="tl-row"><b>Jigsaw</b><span class="tl-sub">Shelf C2</span><span class="tl-status">Free</span></div>
+      </div>
+      <h2 class="tl-group">Garden and ladders</h2>
+      <div class="tl-rows">
+        <div class="tl-row"><b>Extension ladder, 6 m</b><span class="tl-sub">Rack by the door</span><span class="tl-status is-out">Out, overdue</span></div>
+        <div class="tl-row"><b>Hedge trimmer</b><span class="tl-sub">Shelf E2</span><span class="tl-status">Free</span></div>
+        <div class="tl-row"><b>Wheelbarrow</b><span class="tl-sub">Yard</span><span class="tl-status">Free</span></div>
+      </div>
+      <div class="tl-block">
+        <h2>Not on the shelves?</h2>
+        <p class="tl-quiet">The library buys two tools a month from what members ask for.</p>
+        <p><button class="tl-btn" type="button"
+                   data-proto-action="Would open a short form to suggest a tool"
+                   data-proto-question="Is suggesting a tool part of the first release?">Suggest a tool</button></p>
+      </div>
+    </div>
+    <nav class="tl-nav">
+      <button type="button" aria-current="page">Tools</button>
+      <button type="button" data-proto-to="m-loans">My loans</button>
+    </nav>
+  </section>
+
+  <section id="m-tool" data-proto-frame="phone" data-proto-name="Tool page"
+           data-proto-status="approved" data-proto-states="free out">
+    <template data-proto-note>One tool: where it lives, what comes in the case, and the one thing a neighbour should know before taking it home. When the tool is out the button stays in place, switched off, and the line under it says why.</template>
+    <header class="tl-bar">
+      <button class="tl-back" type="button" aria-label="Back to the tools" data-proto-to="m-browse" data-proto-kind="back" data-proto-label="Back">
+        <svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>
+      </button>
+      <h1>Hammer drill, 800 W</h1>
+    </header>
+    <div class="tl-body">
+      <p>
+        <span class="tl-status" data-proto-when="free">Free to borrow</span>
+        <span class="tl-status is-out" data-proto-when="out"
+              data-proto-question="Should a member be able to join a waiting list for a tool that is out?">Out on loan, due back Thu 21 May</span>
+      </p>
+      <dl class="tl-ident">
+        <dt>Tag</dt><dd class="tl-mono">0412</dd>
+        <dt>Shelf</dt><dd class="tl-mono">B4</dd>
+        <dt>Loan</dt><dd>Up to 1 week; longer if the desk agrees</dd>
+        <dt>Cost</dt><dd>Free for members</dd>
+      </dl>
+      <div class="tl-block">
+        <h2>In the case</h2>
+        <p>Five masonry bits (5 to 10 mm), a depth stop, the side handle and the chuck key.</p>
+      </div>
+      <div class="tl-block">
+        <h2>Before you take it home</h2>
+        <p>It is loud. The ear defenders hang on the same hook: take them too. Brick and block only; for tile, borrow the tile bits from shelf B3.</p>
+      </div>
+    </div>
+    <footer class="tl-foot">
+      <button class="tl-btn is-primary is-wide" type="button" data-proto-to="m-ask" data-proto-off-when="out"
+              data-proto-action="Starts a request for this tool"
+              data-proto-requires="Disabled while the tool is out on loan">Ask to borrow</button>
+      <p class="tl-note">
+        <span data-proto-when="free">The desk answers within a day.</span>
+        <span data-proto-when="out">You can ask once it is back on the shelf.</span>
+      </p>
+    </footer>
+  </section>
+
+  <section id="m-ask" data-proto-frame="phone" data-proto-name="Ask to borrow"
+           data-proto-states="form check">
+    <template data-proto-note>Two answers and the request is ready: the day to collect, and for how long. The button wakes up when both are given. A loan of a week or less goes to a last check before it is sent; a longer loan goes to a side screen first, because the desk wants a reason.</template>
+    <header class="tl-bar">
+      <button class="tl-back" type="button" aria-label="Back to the tool" data-proto-to="m-tool" data-proto-kind="back" data-proto-label="Back">
+        <svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>
+      </button>
+      <h1>Ask to borrow</h1>
+    </header>
+    <div class="tl-body">
+      <p class="tl-lead"><b>Hammer drill, 800 W</b> <span class="tl-quiet">tag <span class="tl-mono">0412</span></span></p>
+      <div class="tl-block">
+        <div class="tl-item">
+          <span class="tl-bubble">1</span>
+          <p class="tl-q">Which day will you collect it?</p>
+          <p class="tl-instr tl-small">The desk is open 9 to 1.</p>
+          <div class="tl-ans tl-opts">
+            <button class="tl-opt" type="button" data-proto-option>Thu 14</button>
+            <button class="tl-opt" type="button" data-proto-option>Fri 15</button>
+            <button class="tl-opt" type="button" data-proto-option>Sat 16</button>
+          </div>
+        </div>
+        <div class="tl-item">
+          <span class="tl-bubble">2</span>
+          <p class="tl-q">How long do you need it?</p>
+          <p class="tl-instr tl-small">Longer than a week needs a reason for the desk.</p>
+          <div class="tl-ans tl-opts">
+            <button class="tl-opt" type="button" data-proto-option>3 days</button>
+            <button class="tl-opt" type="button" data-proto-option>1 week</button>
+            <button class="tl-opt" type="button" data-proto-option="m-long">Longer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <footer class="tl-foot">
+      <button class="tl-btn is-primary is-wide" type="button" data-proto-to="@check" data-proto-needs-choice="2"
+              data-proto-action="Shows the request for a last check; a longer loan asks for a reason first"
+              data-proto-requires="Disabled until a day and a length are chosen">Check the request</button>
+      <p class="tl-note">Nothing is sent yet.</p>
+    </footer>
+    <div class="tl-sheet" data-proto-when="check">
+      <div>
+        <h2>Send this request?</h2>
+        <p>The tool is not held for you until the desk says yes. To change the request after sending, cancel it and ask again.</p>
+        <dl class="tl-ident">
+          <dt>Tool</dt><dd>Hammer drill, 800 W</dd>
+          <dt>Collect</dt><dd>Fri 15 May, 9 to 1</dd>
+          <dt>Bring back</dt><dd>By Fri 22 May</dd>
+        </dl>
+        <div class="tl-acts">
+          <button class="tl-btn is-primary" type="button" data-proto-to="m-sent"
+                  data-proto-action="Sends the request to the desk">Send to the desk</button>
+          <button class="tl-btn" type="button" data-proto-to="@form" data-proto-label="Change it"
+                  data-proto-action="Closes the sheet and returns to the two questions">Change something</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="m-long" data-proto-frame="phone" data-proto-name="A longer loan" data-proto-below="m-ask"
+           data-proto-question="Is two weeks the limit, or does the desk decide case by case?">
+    <template data-proto-note>A side screen, reached only when the member picks <b>Longer</b>. The desk reads the reason beside the request. The button stays off until something is written.</template>
+    <header class="tl-bar">
+      <button class="tl-back" type="button" aria-label="Back to the request" data-proto-to="m-ask" data-proto-kind="back" data-proto-label="Back">
+        <svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>
+      </button>
+      <h1>A longer loan</h1>
+    </header>
+    <div class="tl-body">
+      <p class="tl-lead">A week is the usual loan, so that the next neighbour is not kept waiting. The desk can agree to two.</p>
+      <div class="tl-block">
+        <label class="tl-q" for="m-why">What is the job?</label>
+        <p class="tl-instr tl-small">A line or two is enough.</p>
+        <div class="tl-ans"><textarea class="tl-space" id="m-why" rows="5"></textarea></div>
+        <p class="tl-note">Only the desk reads this.</p>
+      </div>
+    </div>
+    <footer class="tl-foot">
+      <button class="tl-btn is-primary is-wide" type="button" data-proto-to="m-sent" data-proto-needs-input="#m-why"
+              data-proto-action="Sends the request with the reason"
+              data-proto-requires="Disabled until a reason is written">Send to the desk</button>
+      <p class="tl-note">Asking for two weeks, back by Fri 29 May.</p>
+    </footer>
+  </section>
+
+  <section id="m-sent" data-proto-frame="phone" data-proto-name="Request sent" data-proto-status="approved">
+    <template data-proto-note>The member leaves knowing three things: the request went, who answers it and by when, and what to bring on the day.</template>
+    <header class="tl-bar"><h1>Request sent</h1></header>
+    <div class="tl-body">
+      <p class="tl-lead">Tomas at the desk will answer by <b>Friday, 9 in the morning</b>. The answer arrives here and by text message.</p>
+      <dl class="tl-ident tl-block">
+        <dt>Request</dt><dd class="tl-mono">0931</dd>
+        <dt>Tool</dt><dd>Hammer drill, 800 W</dd>
+        <dt>Collect</dt><dd>Fri 15 May, 9 to 1</dd>
+        <dt>Bring back</dt><dd>By Fri 22 May</dd>
+      </dl>
+      <div class="tl-block">
+        <h2>On the day</h2>
+        <p>Bring your card. The desk checks the case with you before you take it, and again when it comes back.</p>
+      </div>
+    </div>
+    <footer class="tl-foot">
+      <button class="tl-btn is-primary is-wide" type="button" data-proto-to="m-loans">See my loans</button>
+      <button class="tl-btn is-wide" type="button" data-proto-to="m-browse" data-proto-kind="back">Back to the tools</button>
+    </footer>
+  </section>
+
+  <section id="m-loans" data-proto-frame="phone" data-proto-name="My loans">
+    <template data-proto-note>Three lists behind three tabs: what the member has at home, what is waiting for the desk, and what went back. A late tool says so in words, first in its list.</template>
+    <header class="tl-bar"><h1>My loans</h1></header>
+    <div class="tl-tabs" role="tablist">
+      <button type="button" role="tab" aria-selected="true" data-proto-tab="home">At home</button>
+      <button type="button" role="tab" aria-selected="false" data-proto-tab="asked">Asked</button>
+      <button type="button" role="tab" aria-selected="false" data-proto-tab="back">Returned</button>
+    </div>
+    <div class="tl-body">
+      <div class="tl-rows" data-proto-panel="home">
+        <div class="tl-row"><b>Extension ladder, 6 m</b><span class="tl-sub">Was due Tue 12 May</span><span class="tl-status is-flag">2 days late</span></div>
+        <div class="tl-row"><b>Orbital sander</b><span class="tl-sub">Due Sat 16 May</span><span class="tl-status is-out">2 days left</span></div>
+      </div>
+      <div class="tl-rows" data-proto-panel="asked" hidden>
+        <div class="tl-row"><b>Hammer drill, 800 W</b><span class="tl-sub">Collect Fri 15 May</span><span class="tl-status is-out">Waiting for the desk</span></div>
+      </div>
+      <div class="tl-rows" data-proto-panel="back" hidden>
+        <div class="tl-row"><b>Tile cutter, 600 mm</b><span class="tl-sub">Returned Sat 2 May</span><span class="tl-status">On time</span></div>
+        <div class="tl-row"><b>Staple gun</b><span class="tl-sub">Returned Thu 16 Apr</span><span class="tl-status">On time</span></div>
+        <div class="tl-row"><b>Wheelbarrow</b><span class="tl-sub">Returned Sat 28 Mar</span><span class="tl-status">On time</span></div>
+      </div>
+    </div>
+    <nav class="tl-nav">
+      <button type="button" data-proto-to="m-browse" data-proto-kind="back">Tools</button>
+      <button type="button" aria-current="page">My loans</button>
+    </nav>
+  </section>
+
+</div>
+
+<!-- ====================================================================== -->
+<div data-proto-section="Desk staff: desktop">
+
+  <section id="d-queue" data-proto-frame="desktop" data-proto-name="Requests queue"
+           data-proto-status="built" data-proto-states="waiting clear">
+    <template data-proto-note>What the volunteer sees on opening the desk: the requests that still need an answer, newest first, and a late return flagged on the member who has it. The second state is the same desk with nothing waiting.</template>
+    <header class="tl-top">
+      <b>Fennick Row Tool Library</b>
+      <nav>
+        <button type="button" aria-current="page">Requests</button>
+        <button type="button" data-proto-to="d-returns">Returns</button>
+      </nav>
+      <span>Tomas Reel at the desk, Thu 14 May</span>
+    </header>
+    <div class="tl-desk">
+      <section class="tl-page">
+        <h1>Requests waiting for an answer</h1>
+        <div data-proto-when="waiting">
+          <table class="tl-tbl">
+            <colgroup><col style="width:13%"><col style="width:21%"><col style="width:24%"><col style="width:9%"><col style="width:13%"><col style="width:9%"><col style="width:11%"></colgroup>
+            <thead><tr><th>Asked</th><th>Member</th><th>Tool</th><th>Tag</th><th>Collect</th><th>For</th><th></th></tr></thead>
+            <tbody>
+              <tr>
+                <td class="tl-mono">Thu 08:12</td>
+                <td>Odile Marsh<br><span class="tl-status is-flag">Has a late return</span></td>
+                <td>Hammer drill, 800 W</td><td class="tl-mono">0412</td><td>Fri 15 May</td><td>1 week</td>
+                <td><button class="tl-btn" type="button" data-proto-to="d-request" data-proto-label="Open a request"
+                            data-proto-action="Opens the request as a form">Open</button></td>
+              </tr>
+              <tr><td class="tl-mono">Wed 19:40</td><td>Ruben Achterberg</td><td>Tile cutter, 600 mm</td><td class="tl-mono">0077</td><td>Sat 16 May</td><td>3 days</td><td><button class="tl-btn" type="button">Open</button></td></tr>
+              <tr><td class="tl-mono">Wed 17:05</td><td>Mina Okafor-Lindt</td><td>Hedge trimmer</td><td class="tl-mono">0230</td><td>Thu 14 May</td><td>3 days</td><td><button class="tl-btn" type="button">Open</button></td></tr>
+              <tr><td class="tl-mono">Wed 11:26</td><td>Piet Sandoval</td><td>Jigsaw</td><td class="tl-mono">0151</td><td>Fri 15 May</td><td>1 week</td><td><button class="tl-btn" type="button">Open</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="tl-empty" data-proto-when="clear">
+          <p class="tl-lead"><b>Every request has its answer.</b></p>
+          <p class="tl-quiet">New ones appear here as members send them. Five tools are due back today.</p>
+        </div>
+        <h2 class="tl-next">Answered this week</h2>
+        <table class="tl-tbl">
+          <colgroup><col style="width:13%"><col style="width:21%"><col style="width:24%"><col style="width:9%"><col style="width:33%"></colgroup>
+          <thead><tr><th>Answered</th><th>Member</th><th>Tool</th><th>Tag</th><th>Answer</th></tr></thead>
+          <tbody>
+            <tr><td class="tl-mono">Wed 18:02</td><td>Ines Calloway</td><td>Wheelbarrow</td><td class="tl-mono">0019</td><td>Approved, collects Thu 14 May</td></tr>
+            <tr><td class="tl-mono">Wed 12:30</td><td>Dov Hartmann</td><td>Stud finder</td><td class="tl-mono">0366</td><td>Approved, collects Sat 16 May</td></tr>
+            <tr><td class="tl-mono">Tue 16:44</td><td>Jonas Weller</td><td>Belt sander</td><td class="tl-mono">0290</td><td>Declined: away for repair</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <aside class="tl-page">
+        <h2>Today at the desk</h2>
+        <dl class="tl-ident">
+          <dt>Open</dt><dd>9 to 1</dd>
+          <dt>Collections booked</dt><dd>3</dd>
+          <dt>Due back</dt><dd>5</dd>
+          <dt>Late</dt><dd><span class="tl-status is-flag">2 tools</span></dd>
+        </dl>
+        <p class="tl-small tl-quiet">A member with a late return can still ask. The request shows the late tool, and the answer is yours.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section id="d-request" data-proto-frame="desktop" data-proto-name="One request" data-proto-status="approved">
+    <template data-proto-note>The request, read as the form the member filled in: each answer in its white space. The desk's own area is the shaded one. Approving books the collection; declining leaves the main line for a small window that asks for the reason.</template>
+    <header class="tl-top">
+      <b>Fennick Row Tool Library</b>
+      <nav>
+        <button type="button" aria-current="page" data-proto-to="d-queue" data-proto-kind="back" data-proto-label="Requests">Requests</button>
+        <button type="button">Returns</button>
+      </nav>
+      <span>Tomas Reel at the desk, Thu 14 May</span>
+    </header>
+    <div class="tl-desk is-open">
+      <aside class="tl-page">
+        <h2>Waiting for an answer</h2>
+        <div class="tl-rows">
+          <div class="tl-row is-on"><b>Odile Marsh</b><span class="tl-sub">Hammer drill, 800 W</span><span class="tl-status is-flag">Late return</span></div>
+          <div class="tl-row"><b>Ruben Achterberg</b><span class="tl-sub">Tile cutter, 600 mm</span></div>
+          <div class="tl-row"><b>Mina Okafor-Lindt</b><span class="tl-sub">Hedge trimmer</span></div>
+          <div class="tl-row"><b>Piet Sandoval</b><span class="tl-sub">Jigsaw</span></div>
+        </div>
+      </aside>
+      <section class="tl-page">
+        <h1>Request <span class="tl-mono">0931</span></h1>
+        <p class="tl-quiet">Odile Marsh, card <span class="tl-mono">2291</span>, member since March 2024. Asked today at <span class="tl-mono">08:12</span>.</p>
+        <div class="tl-cols">
+          <div>
+            <div class="tl-item">
+              <span class="tl-bubble">1</span>
+              <p class="tl-q">Tool</p>
+              <p class="tl-ans tl-val">Hammer drill, 800 W <span class="tl-unit">tag 0412, shelf B4</span></p>
+              <p class="tl-note"><span class="tl-status">On the shelf, nobody else has asked</span></p>
+            </div>
+            <div class="tl-item">
+              <span class="tl-bubble">2</span>
+              <p class="tl-q">Collection day</p>
+              <p class="tl-ans tl-val">Fri 15 May <span class="tl-unit">9 to 1</span></p>
+              <p class="tl-note"></p>
+            </div>
+            <div class="tl-item">
+              <span class="tl-bubble">3</span>
+              <p class="tl-q">Length of loan</p>
+              <p class="tl-ans tl-val">1 week <span class="tl-unit">back by Fri 22 May</span></p>
+              <p class="tl-note"></p>
+            </div>
+          </div>
+          <div>
+            <div class="tl-item">
+              <span class="tl-bubble">4</span>
+              <p class="tl-q">What this member has at home</p>
+              <ul class="tl-ans tl-loans">
+                <li><span>Extension ladder, 6 m</span><span class="tl-status is-flag">2 days late</span></li>
+                <li><span>Orbital sander</span><span class="tl-status is-out">Due Sat 16 May</span></li>
+              </ul>
+              <p class="tl-note is-flag">The ladder was due Tue 12 May. No message from the member yet.</p>
+            </div>
+            <div class="tl-office">
+              <h2>Office use only</h2>
+              <div class="tl-acts">
+                <button class="tl-btn is-primary" type="button" data-proto-to="d-handover"
+                        data-proto-action="Approves the request and books the collection">Approve</button>
+                <button class="tl-btn" type="button" data-proto-to="d-decline" data-proto-kind="branch"
+                        data-proto-action="Opens the decline window, which asks for a reason">Decline with a reason</button>
+              </div>
+              <p class="tl-note">The member gets the answer by text message.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <section id="d-decline" data-proto-frame="640x560" data-proto-name="Decline with a reason" data-proto-below="d-request">
+    <template data-proto-note>A small window over the request. A decline never goes out bare: the desk picks the reason, and the member reads it in the text message. One reason at a time; the button waits for it.</template>
+    <div class="tl-dialog">
+      <h1>Decline request <span class="tl-mono">0931</span></h1>
+      <p class="tl-quiet">Odile Marsh, hammer drill. She reads the reason you pick.</p>
+      <div class="tl-opts is-list">
+        <button class="tl-opt" type="button" data-proto-option>A tool she has is late: bring it back first</button>
+        <button class="tl-opt" type="button" data-proto-option>The tool is away for repair</button>
+        <button class="tl-opt" type="button" data-proto-option>The tool is promised to a workshop that week</button>
+        <button class="tl-opt" type="button" data-proto-option>Another reason: I will call her</button>
+      </div>
+      <div class="tl-acts">
+        <button class="tl-btn" type="button" data-proto-to="d-request" data-proto-kind="back">Back to the request</button>
+        <button class="tl-btn is-primary" type="button" data-proto-to="d-queue" data-proto-needs-choice
+                data-proto-action="Sends the decline with its reason and returns to the queue"
+                data-proto-requires="Disabled until a reason is picked">Decline and tell her</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="d-handover" data-proto-frame="desktop" data-proto-name="Handover">
+    <template data-proto-note>Friday at the desk, the member in front of it. Three steps in the order they happen. The note on the tool's condition is the one thing that must be written: it is read again when the tool comes back.</template>
+    <header class="tl-top">
+      <b>Fennick Row Tool Library</b>
+      <nav>
+        <button type="button" aria-current="page" data-proto-to="d-queue" data-proto-kind="back" data-proto-label="Requests">Requests</button>
+        <button type="button">Returns</button>
+      </nav>
+      <span>Tomas Reel at the desk, Fri 15 May</span>
+    </header>
+    <div class="tl-desk is-open">
+      <aside class="tl-page">
+        <h2>Request <span class="tl-mono">0931</span>, approved</h2>
+        <dl class="tl-ident">
+          <dt>Member</dt><dd>Odile Marsh</dd>
+          <dt>Card</dt><dd class="tl-mono">2291</dd>
+          <dt>Tool</dt><dd>Hammer drill, 800 W</dd>
+          <dt>Tag</dt><dd class="tl-mono">0412</dd>
+          <dt>Shelf</dt><dd class="tl-mono">B4</dd>
+          <dt>Back by</dt><dd>Fri 22 May</dd>
+        </dl>
+        <p class="tl-small tl-quiet">She brought the ladder back this morning.</p>
+      </aside>
+      <section class="tl-page">
+        <h1>Hand over the hammer drill</h1>
+        <div class="tl-items">
+          <div class="tl-item">
+            <span class="tl-bubble">1</span>
+            <p class="tl-q">The card</p>
+            <label class="tl-check"><input type="checkbox"> The number on her card is <span class="tl-mono">2291</span></label>
+          </div>
+          <div class="tl-item">
+            <span class="tl-bubble">2</span>
+            <p class="tl-q">The case, opened together</p>
+            <label class="tl-check"><input type="checkbox"> Five masonry bits, depth stop, side handle, chuck key</label>
+            <label class="tl-check"><input type="checkbox"> Ear defenders from the hook</label>
+          </div>
+          <div class="tl-item">
+            <span class="tl-bubble">3</span>
+            <label class="tl-q" for="d-cond">Condition on leaving</label>
+            <p class="tl-instr tl-small">A few words: marks, wear, anything already loose.</p>
+            <div class="tl-ans"><input class="tl-space" id="d-cond" autocomplete="off"></div>
+          </div>
+          <div class="tl-office">
+            <h2>Office use only</h2>
+            <div class="tl-acts">
+              <button class="tl-btn is-primary" type="button" data-proto-to="d-returns" data-proto-needs-input="#d-cond"
+                      data-proto-action="Starts the loan; the tool now shows under Returns"
+                      data-proto-requires="Disabled until the condition is written">Start the loan</button>
+              <button class="tl-btn" type="button" data-proto-to="d-request" data-proto-kind="back">Back to the request</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <section id="d-returns" data-proto-frame="desktop" data-proto-name="Returns">
+    <template data-proto-note>Shown as a picture: this screen is drawn, not written, the way a screenshot of an existing app would be placed. Each control that leads somewhere has a hotspot over it.</template>
+    <img data-proto-shot src="shots/returns.svg" alt="The returns screen: tools out on loan, the soonest due first, each with the condition written at handover and a button to check it in.">
+    <a data-proto-hotspot style="left:20.4%;top:0;width:5.3%;height:7.6%" data-proto-to="d-queue" data-proto-kind="back"
+       data-proto-label="Requests" aria-label="Requests"></a>
+    <a data-proto-hotspot style="left:86.4%;top:26.5%;width:10.7%;height:5.8%"
+       data-proto-label="Check in" aria-label="Check in"
+       data-proto-action="Would open the check-in: compare the tool with the note written at handover"
+       data-proto-question="Does a check-in need its own screen, or does the row open in place?"></a>
+  </section>
+
+</div>
+
+</body>
+</html>
