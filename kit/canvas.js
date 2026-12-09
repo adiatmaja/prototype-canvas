@@ -316,7 +316,7 @@
   // with one already taken) is left out, and a destination that names no frame stays in the model
   // for the check to report.
   function readBoard() {
-    const frames = {}, controls = {}, sections = [];
+    const frames = Object.create(null), controls = Object.create(null), sections = [];
     const text = el => el.textContent.trim().replace(/\s+/g, ' ');
     document.querySelectorAll(sel('section')).forEach(sectionEl => {
       const section = { name: attr(sectionEl, 'section') || '', frames: [] };
@@ -519,8 +519,8 @@
         handle.classList.add('proto-active');
         e.preventDefault();
       });
-      handle.addEventListener('pointermove', e => { if (drag) set(drag.w + sign * (e.clientX - drag.x), true); });
-      const end = () => { drag = null; handle.classList.remove('proto-active'); };
+      handle.addEventListener('pointermove', e => { if (drag) set(drag.w + sign * (e.clientX - drag.x), false); });
+      const end = () => { if (drag) set(panel.offsetWidth, true); drag = null; handle.classList.remove('proto-active'); };
       handle.addEventListener('pointerup', end);
       handle.addEventListener('pointercancel', end);
       handle.addEventListener('dblclick', () => set(WIDTH[side], true));
@@ -533,7 +533,7 @@
     });
 
     // ---------- What the kit draws for each frame, built once ----------
-    const parts = {};   // frame id -> { box, name, states }
+    const parts = Object.create(null);   // frame id -> { box, name, states }
     const idOf = new WeakMap();
     ids.forEach(id => {
       const f = F[id];
@@ -570,7 +570,7 @@
     // A section is a row of frames in document order; a frame with data-proto-below is a side
     // screen and sits in a second row under the frame it names, so the main path reads left to right.
     const GAP = 280, ROW_GAP = 360, SECTION_GAP = 520, PAD = 140, BEZEL = 14;
-    const pos = {}, size = {};
+    const pos = Object.create(null), size = Object.create(null);
     const frameBox = id => ({ x: pos[id].x, y: pos[id].y, w: size[id].w, h: size[id].h });
     // A frame with its state switch under it: for the layout and the section boxes, not for arrow ends.
     const statesHeight = id => (parts[id].states ? parts[id].states.offsetHeight + 20 : 0);
@@ -1016,6 +1016,10 @@
       const outcomes = behaviour.outcomes(control).filter(o => F[o.frame]);
       if (outcomes.length === 1) follow(outcomes[0]);
       else if (outcomes.length) offer(control, outcomes);
+      else {
+        const lost = behaviour.outcomes(control).map(o => o.frame).filter(Boolean);
+        if (lost.length) popover(control, make('div', 'proto-quiet', 'Goes to "' + lost.join('", "') + '", which is not on this board.'));
+      }
     });
 
     // ---------- Pointer, wheel and keyboard ----------
@@ -1088,8 +1092,8 @@
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Space') { space = true; viewport.classList.add('proto-grab'); if (t === document.body) e.preventDefault(); }
       else if (e.key === 'Escape') { if (mode === 'play') stop(); else select(null); }
-      else if (e.shiftKey && e.code === 'Digit1') fitBox(allBox(), 60, true);
-      else if (e.shiftKey && e.code === 'Digit2') { if (selected) fitBox(wideBox(selected), 80, true); }
+      else if (e.shiftKey && e.code === 'Digit1') { if (mode === 'play') fitPlay(); else fitBox(allBox(), 60, true); }
+      else if (e.shiftKey && e.code === 'Digit2') { if (selected && mode === 'canvas') fitBox(wideBox(selected), 80, true); }
       else if (e.key === '+' || e.key === '=') zoomAt(1.25);
       else if (e.key === '-') zoomAt(0.8);
     });
