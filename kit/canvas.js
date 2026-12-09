@@ -56,7 +56,103 @@
   // ==========================================================================
   // 4. Behaviour inside frames
   // ==========================================================================
-  const behaviour = { init() {}, state: () => null, setState() {}, outcomes: el => parseDestinations(el.getAttribute(P + 'to'), el.closest('[' + P + 'frame]')?.id), onChange() {} };
+  const behaviour = (() => {
+    const FRAME = '[' + P + 'frame]', SCROLL = '[' + P + 'scroll]', OPTION = '[' + P + 'option]';
+    const listeners = [];
+    const all = (sel, root) => [...root.querySelectorAll(sel)];
+    const emit = frameEl => listeners.forEach(fn => fn(frameEl));
+    const listOf = (el, name) => (el.getAttribute(P + name) || '').split(/\s+/).filter(Boolean);
+
+    // A control is disabled while its state, its unanswered choice or its empty field says so.
+    function refresh(frameEl) {
+      const state = frameEl.getAttribute(P + 'state');
+      // Only choices in the part of the screen now shown count: a screen can hold several states.
+      const answered = new Set(all('[' + P + 'chosen]', frameEl).filter(o => !o.closest('[hidden]')).map(o => o.parentElement)).size;
+      all('[' + P + 'needs-choice],[' + P + 'needs-input],[' + P + 'off-when]', frameEl).forEach(el => {
+        let off = false;
+        if (el.hasAttribute(P + 'needs-choice') && answered < (parseInt(el.getAttribute(P + 'needs-choice'), 10) || 1)) off = true;
+        const field = el.getAttribute(P + 'needs-input');
+        if (field) {
+          try { if (all(field, frameEl).some(f => !(f.value || '').trim())) off = true; } catch { /* a bad selector is the check's to report */ }
+        }
+        if (listOf(el, 'off-when').includes(state)) off = true;
+        el.disabled = off;
+      });
+    }
+
+    function apply(frameEl, name) {
+      frameEl.setAttribute(P + 'state', name);
+      all('[' + P + 'when]', frameEl).forEach(el => { el.hidden = !listOf(el, 'when').includes(name); });
+      all(SCROLL, frameEl).forEach(el => { el.scrollTop = 0; });
+      refresh(frameEl);
+    }
+
+    function wireScroll(area) {
+      let drag = null, swallow = null;
+      area.addEventListener('pointerdown', e => {
+        if (swallow) { window.removeEventListener('click', swallow, true); swallow = null; }
+        if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('input, textarea, select')) return;
+        if (e.target.closest(SCROLL) !== area) return;
+        drag = { y: e.clientY, top: area.scrollTop, scale: area.getBoundingClientRect().height / area.offsetHeight || 1, moved: false };
+      });
+      area.addEventListener('pointermove', e => {
+        if (!drag) return;
+        const dy = e.clientY - drag.y;
+        if (!drag.moved && Math.abs(dy) > 5) { drag.moved = true; area.setPointerCapture(e.pointerId); }
+        if (drag.moved) area.scrollTop = drag.top - dy / drag.scale;
+      });
+      area.addEventListener('pointerup', () => {
+        if (drag && drag.moved) {   // the click that follows a drag must not press the control under the pointer
+          swallow = ev => { ev.stopPropagation(); ev.preventDefault(); window.removeEventListener('click', swallow, true); swallow = null; };
+          window.addEventListener('click', swallow, true);
+        }
+        drag = null;
+      });
+      area.addEventListener('pointercancel', () => { drag = null; });
+    }
+
+    function wire(frameEl) {
+      frameEl.addEventListener('click', e => {
+        const option = e.target.closest(OPTION);
+        if (option && frameEl.contains(option)) {
+          all(OPTION, option.parentElement).forEach(o => { if (o.parentElement === option.parentElement) o.removeAttribute(P + 'chosen'); });
+          option.setAttribute(P + 'chosen', '');
+          refresh(frameEl); emit(frameEl);
+          return;
+        }
+        const tab = e.target.closest('[' + P + 'tab]');
+        if (tab && frameEl.contains(tab)) {
+          const name = tab.getAttribute(P + 'tab');
+          all('[' + P + 'tab]', frameEl).forEach(t => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
+          all('[' + P + 'panel]', frameEl).forEach(p => { p.hidden = p.getAttribute(P + 'panel') !== name; });
+          refresh(frameEl); emit(frameEl);
+        }
+      });
+      frameEl.addEventListener('input', () => { refresh(frameEl); emit(frameEl); });
+      all(SCROLL, frameEl).forEach(wireScroll);
+    }
+
+    return {
+      init(frameEls) {
+        frameEls.forEach(frameEl => {
+          const first = listOf(frameEl, 'states')[0];
+          if (first) apply(frameEl, first); else refresh(frameEl);
+          wire(frameEl);
+        });
+      },
+      state: frameEl => frameEl.getAttribute(P + 'state'),
+      setState(frameEl, name) { apply(frameEl, name); emit(frameEl); },
+      outcomes(control) {
+        const frameEl = control.closest(FRAME), id = frameEl && frameEl.id;
+        if (frameEl && control.hasAttribute(P + 'needs-choice')) {
+          const chosen = all('[' + P + 'chosen]', frameEl).find(o => (o.getAttribute(P + 'option') || '').trim());
+          if (chosen) return parseDestinations(chosen.getAttribute(P + 'option'), id);
+        }
+        return parseDestinations(control.getAttribute(P + 'to'), id);
+      },
+      onChange(fn) { listeners.push(fn); },
+    };
+  })();
 
 
   // ==========================================================================
