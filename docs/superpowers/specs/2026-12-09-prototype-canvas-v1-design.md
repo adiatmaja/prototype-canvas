@@ -211,10 +211,15 @@ Built by the kit around the board's frames; the board page holds none of it.
 - **Theme**: light and dark, switched in the top bar. The first visit follows the system's
   setting; the choice is then remembered. Both themes fill the same colour roles (ground, recessed
   ground, three inks, hairline, control edge, one mark for selection and arrows, one for
-  branches), so nothing but the roles' values changes. The light theme draws on the `datasheet`
-  world of the owner's design reference and the dark theme on its `board` world. Every pair of
-  text and ground is measured with the WCAG formula in both themes, and the ratio is written
-  beside the value. Type is the system's own, because nothing is fetched.
+  branches), so nothing but the roles' values changes. The bar and the two panels float over the
+  canvas as rounded surfaces with a soft shadow, and the board is fitted to the part they leave
+  uncovered. The owner's own flow-canvas board sets the floor for how current it must feel; the
+  controls, tooltip, popovers and their motion draw on the component entries of the owner's design
+  reference (tab bar, tooltip group, floating nav, account menu, colour select) and its guides on
+  avoiding generic design and on UX theory. The first look drew on the reference's print-document
+  templates; the owner called it too stiff, and those templates have since been removed from the
+  reference. Every pair of text and ground is measured with the WCAG formula in both themes, and
+  the ratio is written beside the value. Type is the system's own, because nothing is fetched.
 - **Left panel**: the sections and their frames, each with its status mark, and the play paths.
   Clicking a frame goes to it.
 - **Right panel**, for the selected frame: name, section, size and status; its note; its states;
@@ -321,7 +326,8 @@ hotspots. The demo doubles as the place the review is driven.
 
 Its look draws on the owner's design reference: the `form` world for both roles (a form filled in
 on the phone, checked at the desk), and its guides on avoiding generic design and on UX theory.
-The values are copied into `demo/app.css`; nothing is linked.
+The values are copied into `demo/app.css`; nothing is linked, so the demo keeps its look now that
+the `form` template has been removed from the reference.
 
 ## Left to the builder
 
