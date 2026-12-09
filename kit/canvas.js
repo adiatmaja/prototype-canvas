@@ -222,7 +222,8 @@
 
     function apply(frameEl, name) {
       frameEl.setAttribute(P + 'state', name);
-      all('[' + P + 'when]', frameEl).forEach(el => { el.hidden = !listOf(el, 'when').includes(name); });
+      // The attribute, not the property: an <svg> element has no hidden property.
+      all('[' + P + 'when]', frameEl).forEach(el => { el.toggleAttribute('hidden', !listOf(el, 'when').includes(name)); });
       all(SCROLL, frameEl).forEach(el => { el.scrollTop = 0; });
       refresh(frameEl);
     }
@@ -264,7 +265,7 @@
         if (tab && frameEl.contains(tab)) {
           const name = tab.getAttribute(P + 'tab');
           all('[' + P + 'tab]', frameEl).forEach(t => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
-          all('[' + P + 'panel]', frameEl).forEach(p => { p.hidden = p.getAttribute(P + 'panel') !== name; });
+          all('[' + P + 'panel]', frameEl).forEach(p => { p.toggleAttribute('hidden', p.getAttribute(P + 'panel') !== name); });
           refresh(frameEl); emit(frameEl);
         }
       });
