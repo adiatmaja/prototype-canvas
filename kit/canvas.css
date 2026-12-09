@@ -8,16 +8,257 @@
 [data-proto-frame="phone"] { width: 360px; height: 800px; }
 [data-proto-frame="desktop"] { width: 1366px; height: 768px; }
 [data-proto-frame] > template { display: none; }
+/* A part hidden by its state stays hidden even when the screen's own stylesheet gives it a display. */
+[data-proto-frame] [hidden] { display: none !important; }
+/* A screen shown as a picture: the picture fills its frame, each hotspot lies over it by its own percentages. */
+[data-proto-frame] img[data-proto-shot] { display: block; width: 100%; height: 100%; }
+[data-proto-frame] [data-proto-hotspot] { position: absolute; display: block; }
+
+/* The running canvas. Every rule below needs the proto-on class the script sets on <html>; when the
+   script has not run nothing here applies, and the page reads from top to bottom. The script puts
+   one host at the end of <body> and moves the sections into its world element; a page rule beats
+   the shadow root's own :host rule, so the host is placed here. */
+html.proto-on, html.proto-on > body { height: 100%; margin: 0; overflow: hidden; }
+html.proto-on > body > :not(.proto-host) { display: none !important; }
+.proto-host { position: fixed; inset: 0; display: block; margin: 0; padding: 0; border: 0; }
+.proto-world { position: absolute; left: 0; top: 0; z-index: 1; width: 0; height: 0; margin: 0; padding: 0; border: 0; transform-origin: 0 0; }
+.proto-world.proto-smooth { transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
+.proto-on [data-proto-section] { display: contents; }
+.proto-on [data-proto-frame] { position: absolute; margin: 0; }
+.proto-on [data-proto-frame].proto-skipped { display: none; }   /* no id, or an id already taken: the check reports it */
+/* Play shows one frame; a phone screen takes the corners of the phone body drawn around it. */
+.proto-play [data-proto-frame]:not(.proto-current) { display: none; }
+.proto-play [data-proto-frame="phone"].proto-current { border-radius: 38px; }
+@media (prefers-reduced-motion: reduce) { .proto-world.proto-smooth { transition: none; } }
 
 
 /* ========================================================================== */
 /* B. Shell and theme roles */
 /* ========================================================================== */
+/* This file is linked twice: by the page, and by the kit inside its shadow root. From here on every
+   selector names a proto- class that exists only in the shadow root, so no rule can reach a screen.
+   Never write a bare element selector below this line.
+
+   Theme roles. Both themes fill the same nine roles and nothing else changes between them. Each
+   ratio is the WCAG contrast measured against ground / recessed ground / the selected-row tint
+   (the mark mixed 10 % into the ground). Text needs 4.5, a mark or a control edge 3.
+   Light starts from an engineering datasheet: ink on a white sheet, one ink-blue mark. */
+:host, :host([data-proto-theme="light"]) {
+  color-scheme: light;
+  --proto-ground:   #FFFFFF;  /* bars, panels, section sheets, popovers */
+  --proto-ground-2: #F2F4F6;  /* recessed: the canvas itself, a hovered row or button */
+  --proto-ink:      #13171D;  /* text: 17.98 / 16.31 / 15.20 */
+  --proto-ink-2:    #3A4350;  /* secondary text, frame and section names: 10.01 / 9.08 / 8.46 */
+  --proto-ink-3:    #56606D;  /* the quietest text: 6.38 / 5.79 / 5.40 */
+  --proto-rule:     #D3D8DE;  /* hairline between regions and rows; never the only edge of a control */
+  --proto-edge:     #7D8794;  /* every control's edge, a frame's outline: 3.64 / 3.30 / 3.08 */
+  --proto-mark:     #1C4597;  /* selection, focus, main arrows, pressed fill: 8.95 / 8.11 / 7.56; ground text on it 8.95 */
+  --proto-branch:   #B42A20;  /* arrows that leave the main line: 6.38 / 5.78 / 5.39 */
+  --proto-lift: 0 0 0 1px rgb(19 23 29 / .08), 0 6px 20px rgb(19 23 29 / .16);   /* what floats: a popover */
+}
+/* Dark starts from a station departure board: one light ink on a near-black housing, where a
+   pressed control inverts and the single accent marks a line that departs from its plan. So the
+   mark is the ink itself, and the accent is the branch. */
+:host([data-proto-theme="dark"]) {
+  color-scheme: dark;
+  --proto-ground:   #0F1113;
+  --proto-ground-2: #1C1F23;
+  --proto-ink:      #EEECE6;  /* 16.02 / 14.00 / 12.70 */
+  --proto-ink-2:    #BEBBB3;  /* 9.86 / 8.62 / 7.82 */
+  --proto-ink-3:    #9C9991;  /* 6.65 / 5.81 / 5.27 */
+  --proto-rule:     #363A40;
+  --proto-edge:     #84878D;  /* 5.25 / 4.59 / 4.17 */
+  --proto-mark:     #EEECE6;  /* 16.02 / 14.00 / 12.70; ground text on it 16.02 */
+  --proto-branch:   #FF7B66;  /* 7.46 / 6.52 / 5.91 */
+  --proto-lift: 0 0 0 1px rgb(0 0 0 / .5), 0 8px 24px rgb(0 0 0 / .55);
+}
+
+/* The shell: the top bar across, a panel on each side of the viewport. The shell and the viewport
+   are ancestors of the slot that shows the screens, so they set nothing a screen could inherit. */
+.proto-shell { position: absolute; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) / auto 0 minmax(0, 1fr) 0 auto; }
+.proto-shell *, .proto-shell *::before, .proto-shell *::after { box-sizing: border-box; }
+.proto-shell [hidden] { display: none !important; }
+.proto-shell :focus-visible { outline: 2px solid var(--proto-mark); outline-offset: 2px; }
+.proto-shell ::selection { background: var(--proto-mark); color: var(--proto-ground); }
+
+/* Each region starts from nothing, so no rule of the page's stylesheet is inherited into it.
+   System type only: nothing is fetched. */
+.proto-top, .proto-left, .proto-right, .proto-under, .proto-over, .proto-popover, .proto-handle {
+  all: initial; box-sizing: border-box;
+  font: 400 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--proto-ink); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+  scrollbar-color: var(--proto-edge) transparent; scrollbar-width: thin;
+}
+.proto-top {
+  grid-area: 1 / 1 / 2 / -1; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px;
+  background: var(--proto-ground); border-bottom: 1px solid var(--proto-rule);
+}
+.proto-left, .proto-right { grid-row: 2; display: block; min-width: 0; overflow: auto; background: var(--proto-ground); }
+.proto-left { grid-column: 1; border-right: 1px solid var(--proto-rule); }
+.proto-right { grid-column: 5; border-left: 1px solid var(--proto-rule); }
+/* Text size, three steps, for the two panels; the shared parts below are sized in em and follow. */
+.proto-text-1 .proto-left, .proto-text-1 .proto-right { font-size: 15px; }
+.proto-text-2 .proto-left, .proto-text-2 .proto-right { font-size: 17px; }
+.proto-viewport {
+  grid-area: 2 / 3; position: relative; min-width: 0; overflow: clip; isolation: isolate;
+  background: var(--proto-ground-2); touch-action: none;
+}
+.proto-viewport.proto-grab { cursor: grab; }
+.proto-viewport.proto-dragging { cursor: grabbing; }
+/* The edge of a panel: dragged, or moved with the arrow keys when focused. */
+.proto-handle { grid-row: 2; display: block; position: relative; z-index: 5; width: 0; cursor: col-resize; touch-action: none; }
+.proto-handle-left { grid-column: 2; }
+.proto-handle-right { grid-column: 4; }
+.proto-handle::before { content: ""; position: absolute; top: 0; bottom: 0; left: -5px; width: 9px; }
+.proto-handle::after { content: ""; position: absolute; top: 0; bottom: 0; left: -2px; width: 3px; background: transparent; transition: background .11s; }
+.proto-handle:hover::after, .proto-handle:focus-visible::after, .proto-handle.proto-active::after { background: var(--proto-mark); }
+.proto-shell .proto-handle:focus-visible { outline: none; }
+@media (max-width: 900px) {
+  .proto-left, .proto-right, .proto-handle { display: none; }
+}
+
+/* The shared parts. Every region builds from these and defines no button, switch, list row or
+   popover of its own. One family: one height (2.15em, 28 px at the base size), one edge, a 2 px
+   corner, one focus ring, in both themes. */
+.proto-button {
+  appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: .45em;
+  min-height: 2.15em; margin: 0; padding: 0 .8em; border: 1px solid var(--proto-edge); border-radius: 2px;
+  background: var(--proto-ground); color: var(--proto-ink);
+  font: inherit; font-weight: 500; line-height: 1.2; white-space: nowrap; text-decoration: none; cursor: pointer; user-select: none;
+}
+.proto-button:hover { background: var(--proto-ground-2); }
+.proto-button[aria-pressed="true"] { background: var(--proto-mark); border-color: var(--proto-mark); color: var(--proto-ground); }
+.proto-button:disabled { border-style: dashed; background: var(--proto-ground); color: var(--proto-ink-3); cursor: default; }
+/* A quiet button reads as a link: for a frame's name inside a line of text. */
+.proto-button.proto-quiet {
+  min-height: 1.7em; padding: 0 .15em; border-color: transparent; background: none; color: var(--proto-mark);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em;
+}
+.proto-button.proto-quiet:hover { background: var(--proto-ground-2); text-decoration-thickness: 2px; }
+
+/* <label class="proto-switch"><input type="checkbox"> Words</label>: the thumb's side says on or off, not the colour alone. */
+.proto-switch { display: inline-flex; align-items: center; gap: .55em; min-height: 2.15em; color: var(--proto-ink); white-space: nowrap; cursor: pointer; user-select: none; }
+.proto-switch > input {
+  appearance: none; flex: none; position: relative; width: 2.3em; height: 1.3em; margin: 0;
+  border: 1px solid var(--proto-edge); border-radius: 2px; background: var(--proto-ground); font: inherit; cursor: pointer;
+}
+.proto-switch > input::before {
+  content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 3px); border-radius: 1px;
+  background: var(--proto-edge); transition: left .11s cubic-bezier(.2, 0, .38, .9);
+}
+.proto-switch > input:checked { background: var(--proto-mark); border-color: var(--proto-mark); }
+.proto-switch > input:checked::before { left: calc(50% + 1px); background: var(--proto-ground); }
+.proto-switch > input:disabled { border-style: dashed; cursor: default; }
+
+/* A list row: a full-width button. aria-current marks the one that is selected. */
+.proto-row {
+  appearance: none; display: flex; align-items: center; gap: .6em; width: 100%; min-height: 2.15em; margin: 0; padding: .25em 1.25em;
+  border: 0; border-radius: 0; background: none; color: var(--proto-ink); font: inherit; line-height: 1.3; text-align: left; cursor: pointer;
+}
+.proto-row:hover { background: var(--proto-ground-2); }
+.proto-row[aria-current]:not([aria-current="false"]) { background: color-mix(in srgb, var(--proto-mark) 10%, var(--proto-ground)); font-weight: 600; }
+.proto-shell .proto-row:focus-visible { outline-offset: -2px; }
+
+.proto-popover {
+  position: fixed; z-index: 100; display: block; min-width: 13em; max-width: min(30em, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto;
+  padding: .4em 0; border: 1px solid var(--proto-edge); border-radius: 2px; background: var(--proto-ground); box-shadow: var(--proto-lift);
+}
+.proto-heading { display: block; margin: 0; padding: 1.1em 1.25em .5em; color: var(--proto-ink); font-size: 1em; font-weight: 650; line-height: 1.3; }
+.proto-popover > * > .proto-heading:first-child, .proto-popover > .proto-heading:first-child { padding-top: .6em; }
+.proto-quiet { color: var(--proto-ink-3); font-weight: 400; }
+.proto-status { flex: none; width: 1em; height: 1em; min-width: 12px; min-height: 12px; color: var(--proto-ink-2); }
 
 
 /* ========================================================================== */
 /* C. Overlay and arrows */
 /* ========================================================================== */
+/* Two layers share the world's transform: one under the frames (section sheets, the phone body),
+   one over them (names, marks, arrows). Sizes divided by --proto-k, the camera's scale, keep their
+   size on screen at any zoom; sizes in plain px zoom with the frame they belong to. */
+.proto-under, .proto-over { position: absolute; left: 0; top: 0; display: block; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; --proto-k: 1; }
+.proto-under { z-index: 0; }
+.proto-over { z-index: 2; }
+.proto-under.proto-smooth, .proto-over.proto-smooth { transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .proto-under.proto-smooth, .proto-over.proto-smooth { transition: none; } }
+
+.proto-section { position: absolute; background: var(--proto-ground); outline: calc(1px / var(--proto-k)) solid var(--proto-rule); }
+/* A section's name stands above its sheet, over the arrows, so a lane that runs there passes behind it. */
+.proto-section-name {
+  position: absolute; z-index: 3; padding-right: calc(6px / var(--proto-k)); transform: translateY(calc(-100% - 6px / var(--proto-k))); white-space: nowrap;
+  background: var(--proto-ground-2); color: var(--proto-ink-2); font-size: calc(13px / var(--proto-k)); font-weight: 650; line-height: 1.4;
+}
+
+.proto-box { position: absolute; outline: calc(1px / var(--proto-k)) solid var(--proto-edge); }
+.proto-box.proto-hover { outline-color: var(--proto-mark); }
+.proto-box.proto-selected { outline: calc(2px / var(--proto-k)) solid var(--proto-mark); }
+
+/* A frame's name, above its top left corner. It is as wide as its frame at most and cut with an
+   ellipsis; pointed at or selected it shows in full. It lies over the arrows with the sheet's
+   ground behind it, so an arrow that enters the top edge passes behind the name, not through it. */
+.proto-name {
+  position: absolute; z-index: 3; display: flex; align-items: center; gap: calc(5px / var(--proto-k));
+  height: calc(18px / var(--proto-k)); transform: translateY(calc(-100% - 10px / var(--proto-k)));
+  background: var(--proto-ground); color: var(--proto-ink-2); white-space: nowrap; cursor: default; pointer-events: auto;
+  font-size: calc(12px / var(--proto-k)); font-weight: 500; line-height: calc(18px / var(--proto-k));
+}
+.proto-name-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.proto-name .proto-status { width: calc(12px / var(--proto-k)); height: calc(12px / var(--proto-k)); min-width: 0; min-height: 0; color: inherit; }
+.proto-name.proto-hover, .proto-name.proto-selected { z-index: 6; max-width: none !important; padding-right: calc(6px / var(--proto-k)); color: var(--proto-ink); }
+.proto-name.proto-selected { font-weight: 650; }
+
+/* An open question: an inverted disc, beside the name or on the corner of the element it is about. */
+.proto-ask {
+  flex: none; display: inline-grid; place-items: center; width: calc(15px / var(--proto-k)); height: calc(15px / var(--proto-k)); border-radius: 50%;
+  background: var(--proto-ink); color: var(--proto-ground); font-size: calc(11px / var(--proto-k)); font-weight: 700; line-height: 1;
+}
+.proto-marks { position: absolute; left: 0; top: 0; z-index: 4; }
+.proto-marks > .proto-ask { position: absolute; transform: translate(-50%, -50%); box-shadow: 0 0 0 calc(2px / var(--proto-k)) var(--proto-ground); }
+
+/* The state switch under a frame, as wide as the frame; it zooms with the frame. */
+.proto-states { position: absolute; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .5em; font-size: 16px; pointer-events: auto; }
+/* In play it stands above the frame and keeps its size on screen. */
+.proto-states.proto-above { transform: translateY(calc(-100% - 14px / var(--proto-k))); font-size: calc(13px / var(--proto-k)); }
+.proto-far .proto-states:not(.proto-above) { visibility: hidden; }
+.proto-states-label { padding-right: 4px; background: var(--proto-ground); color: var(--proto-ink-2); font-weight: 500; }
+.proto-states.proto-above .proto-states-label { background: none; }
+
+/* Marks drawn on a screen stand on colours the kit does not choose, so each carries a ring or a
+   casing in the ground colour (against white: the mark 8.95 in light; the dark theme's ring 18.92). */
+.proto-number {
+  position: absolute; display: grid; place-items: center; width: 24px; height: 24px; margin: -11px 0 0 -13px; border-radius: 50%;
+  background: var(--proto-mark); color: var(--proto-ground); box-shadow: 0 0 0 2px var(--proto-ground);
+  font-size: 13px; font-weight: 700; line-height: 1;
+}
+.proto-number.proto-lit { box-shadow: 0 0 0 2px var(--proto-ground), 0 0 0 5px var(--proto-mark); }
+.proto-spot {
+  position: absolute; border: calc(1.5px / var(--proto-k)) solid var(--proto-mark); border-radius: 3px;
+  background: color-mix(in srgb, var(--proto-mark) 9%, transparent); box-shadow: 0 0 0 calc(1.5px / var(--proto-k)) var(--proto-ground);
+}
+.proto-spot.proto-branch { border-color: var(--proto-branch); background: color-mix(in srgb, var(--proto-branch) 9%, transparent); }
+.proto-spot.proto-lit { background: color-mix(in srgb, var(--proto-mark) 28%, transparent); }
+/* Numbers scrolled out of view gather at the edge of their scrolling area. */
+.proto-pill {
+  appearance: none; position: absolute; display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 5px 10px 5px 8px;
+  transform: translate(-50%, -50%); border: 0; border-radius: 999px; background: var(--proto-mark); color: var(--proto-ground);
+  box-shadow: 0 0 0 2px var(--proto-ground); font: inherit; font-size: 13px; font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer; pointer-events: auto;
+}
+.proto-pill > svg { width: 11px; height: 11px; }
+.proto-no-markers .proto-marks { display: none; }
+.proto-far .proto-number, .proto-far .proto-pill { display: none; }
+.proto-tiny .proto-name-text, .proto-tiny .proto-name .proto-ask, .proto-tiny .proto-arrow-dot { display: none; }
+
+/* Arrows. A line keeps its width on screen; the dot marks the control it leaves, the head the frame it enters. */
+.proto-arrows { position: absolute; left: 0; top: 0; z-index: 1; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.proto-arrow { color: var(--proto-mark); transition: opacity .15s; }
+.proto-arrow.proto-branch { color: var(--proto-branch); }
+.proto-arrow-line { fill: none; stroke: currentColor; stroke-width: calc(2px / var(--proto-k)); }
+.proto-arrow-halo { fill: none; stroke: var(--proto-ground); stroke-width: calc(5px / var(--proto-k)); }
+.proto-arrow-head { fill: currentColor; stroke: var(--proto-ground); stroke-width: 1; paint-order: stroke; }
+.proto-arrow-dot { fill: var(--proto-ground); stroke: currentColor; stroke-width: 1.75; }
+.proto-arrow.proto-back .proto-arrow-line { stroke-dasharray: calc(6px / var(--proto-k)) calc(5px / var(--proto-k)); }
+.proto-arrow.proto-dim { opacity: .2; }
+.proto-arrow.proto-lit .proto-arrow-line { stroke-width: calc(3.5px / var(--proto-k)); }
+.proto-no-arrows .proto-arrows { display: none; }
 
 
 /* ========================================================================== */
@@ -38,5 +279,12 @@
 /* ========================================================================== */
 /* G. Play */
 /* ========================================================================== */
+/* One screen at a time: the sheets, names, outlines and arrows step back, and a phone screen gets
+   a phone body under it (a device, so its colours are its own and not theme roles). */
+.proto-play .proto-section, .proto-play .proto-section-name, .proto-play .proto-box, .proto-play .proto-name, .proto-play .proto-arrows { display: none; }
+.proto-phone {
+  position: absolute; border-radius: 52px; background: #10131A;
+  box-shadow: 0 0 0 2px #3A3F4B, 0 24px 60px rgb(0 0 0 / .32);
+}
 
 

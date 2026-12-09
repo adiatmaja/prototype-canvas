@@ -327,7 +327,7 @@
         frames[id] = {
           id, el, name: attr(el, 'name') || id,
           status: STATUSES.includes(status) ? status : 'design',
-          size: parseSize(attr(el, 'frame')) || [el.offsetWidth, el.offsetHeight],
+          size: parseSize(attr(el, 'frame')) || SIZES.phone,
           states: (attr(el, 'states') || '').split(/\s+/).filter(Boolean),
           below: attr(el, 'below') || null,
           note: note ? note.innerHTML.trim() : '',
@@ -376,7 +376,773 @@
     return { title: document.title, sections, frames, controls, paths, incoming };
   }
 
-  function startCanvas() { return null; }
+  // The status of a frame as a mark that never relies on colour: an open ring (design), a ring
+  // with a tick (approved), a filled disc (built).
+  function statusMark(status) {
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('class', 'proto-status');
+    svg.setAttribute('viewBox', '0 0 12 12');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = status === 'built' ? '<circle cx="6" cy="6" r="5.25" fill="currentColor"/>'
+      : '<circle cx="6" cy="6" r="4.75" fill="none" stroke="currentColor" stroke-width="1.25"/>' + (status === 'approved'
+        ? '<path d="M3.6 6.2 5.3 7.9 8.5 4.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' : '');
+    return svg;
+  }
+
+  // A floating box beside its anchor, inside the shadow root. One is open at a time; Escape or a
+  // press outside closes it; asking again for the anchor whose box is open closes it (a toggle).
+  let shell = null, openPopover = null;
+  function popover(anchorEl, contentEl) {
+    const again = openPopover && openPopover.anchor === anchorEl;
+    if (openPopover) openPopover.close();
+    const el = make('div', 'proto-popover');
+    const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); api.close(); } };
+    const onPress = e => { const path = e.composedPath(); if (!path.includes(el) && !path.includes(anchorEl)) api.close(); };
+    const api = {
+      anchor: anchorEl,
+      close() {
+        if (openPopover !== api) return;
+        openPopover = null;
+        const hadFocus = el.contains(shell.getRootNode().activeElement);
+        el.remove();
+        window.removeEventListener('keydown', onKey, true);
+        window.removeEventListener('pointerdown', onPress, true);
+        if (hadFocus && anchorEl.isConnected && anchorEl.focus) anchorEl.focus({ preventScroll: true });
+      },
+    };
+    if (again || !shell) return api;
+    el.appendChild(contentEl);
+    shell.appendChild(el);
+    openPopover = api;
+    const a = anchorEl.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+    const below = a.bottom + 6 + h <= window.innerHeight - 8;
+    el.style.left = clamp(a.left, 8, Math.max(8, window.innerWidth - w - 8)) + 'px';
+    el.style.top = (below ? a.bottom + 6 : Math.max(8, a.top - h - 6)) + 'px';
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', onPress, true);
+    const first = el.querySelector('button, [href], input, textarea, select, [tabindex]');
+    if (first) first.focus({ preventScroll: true });
+    return api;
+  }
+
+  function startCanvas() {
+    const board = readBoard();
+    const F = board.frames, ids = board.sections.flatMap(s => s.frames);
+    if (!ids.length) return null;
+    const root = document.documentElement;
+    const isPhone = id => attr(F[id].el, 'frame') === 'phone';
+
+    // ---------- Shell: the frames stay in the page, everything the kit draws is in the shadow root ----------
+    const host = make('div', 'proto-host'), world = make('div', 'proto-world');
+    document.querySelectorAll(sel('section')).forEach(s => { if (!s.parentElement.closest(sel('section'))) world.appendChild(s); });
+    // A frame the model left out (no id, or an id already taken) has no place on the canvas.
+    world.querySelectorAll(sel('frame')).forEach(el => { if (!F[el.id] || F[el.id].el !== el) el.classList.add('proto-skipped'); });
+    // A size the contract does not know has no rule in the stylesheet: the frame stands as a phone, and the check reports it.
+    ids.forEach(id => { if (!parseSize(attr(F[id].el, 'frame'))) { F[id].el.style.width = SIZES.phone[0] + 'px'; F[id].el.style.height = SIZES.phone[1] + 'px'; } });
+    host.appendChild(world);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const link = make('link');
+    link.rel = 'stylesheet';
+    link.href = STYLESHEET;
+    shell = make('div', 'proto-shell');
+    shell.hidden = true;   // until the stylesheet has loaded
+    const top = make('div', 'proto-top'), left = make('div', 'proto-left'), right = make('div', 'proto-right');
+    const viewport = make('div', 'proto-viewport'), under = make('div', 'proto-under'), over = make('div', 'proto-over');
+    const phone = make('div', 'proto-phone');
+    const arrows = document.createElementNS(SVG, 'svg');
+    arrows.setAttribute('class', 'proto-arrows');
+    arrows.setAttribute('aria-hidden', 'true');
+    const marks = make('div', 'proto-marks');
+    under.appendChild(phone);
+    over.append(arrows, marks);
+    viewport.append(under, make('slot'), over);
+    shell.append(top, left, viewport, right);
+    shadow.append(link, shell);
+    document.body.appendChild(host);
+    root.classList.add('proto-on');
+
+    const listeners = {};
+    const emit = (type, value) => (listeners[type] || []).forEach(fn => fn(value));
+    let mode = 'canvas', selected = null, current = null, role = null, hovered = null, lit = null, ready = false;
+    let cam = { x: 0, y: 0, k: 1 }, shownZoom = 0;
+
+    // ---------- Theme, text size, switches, panel widths ----------
+    let theme = 'light';
+    function setTheme(name, save) {
+      theme = name === 'dark' ? 'dark' : 'light';
+      root.setAttribute(P + 'theme', theme);
+      host.setAttribute(P + 'theme', theme);
+      if (save) prefs.set('theme', theme);
+      emit('theme', theme);
+    }
+    // The first visit follows the system; a choice made with the switch is remembered.
+    setTheme(prefs.get('theme', null) || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), false);
+
+    let textSize = 0;
+    function setTextSize(n, save) {
+      textSize = clamp(Math.round(+n) || 0, 0, 2);
+      [0, 1, 2].forEach(i => shell.classList.toggle('proto-text-' + i, i === textSize));
+      if (save) prefs.set('text', textSize);
+    }
+    setTextSize(prefs.get('text', 0), false);
+
+    const shows = { arrows: prefs.get('arrows', true) !== false, markers: prefs.get('markers', true) !== false };
+    function setShown(name, on, save) {
+      shows[name] = !!on;
+      shell.classList.toggle('proto-no-' + name, !shows[name]);
+      if (save) prefs.set(name, shows[name]);
+    }
+    setShown('arrows', shows.arrows, false);
+    setShown('markers', shows.markers, false);
+
+    // Both panels can be resized: drag the edge, or focus it and use the arrow keys; a double click resets.
+    const WIDTH = { left: 248, right: 312 };
+    [['left', left, 1], ['right', right, -1]].forEach(([side, panel, sign]) => {
+      const handle = make('div', 'proto-handle proto-handle-' + side);
+      handle.tabIndex = 0;
+      handle.setAttribute('role', 'separator');
+      handle.setAttribute('aria-orientation', 'vertical');
+      handle.setAttribute('aria-label', 'Width of the ' + side + ' panel');
+      handle.setAttribute('aria-valuemin', 180);
+      handle.setAttribute('aria-valuemax', 560);
+      handle.title = 'Drag to resize; double-click to reset';
+      const set = (px, save) => {
+        px = clamp(Math.round(+px) || WIDTH[side], 180, 560);
+        panel.style.width = px + 'px';
+        handle.setAttribute('aria-valuenow', px);
+        if (save) prefs.set(side, px);
+      };
+      let drag = null;
+      handle.addEventListener('pointerdown', e => {
+        drag = { x: e.clientX, w: panel.offsetWidth };
+        handle.setPointerCapture(e.pointerId);
+        handle.classList.add('proto-active');
+        e.preventDefault();
+      });
+      handle.addEventListener('pointermove', e => { if (drag) set(drag.w + sign * (e.clientX - drag.x), true); });
+      const end = () => { drag = null; handle.classList.remove('proto-active'); };
+      handle.addEventListener('pointerup', end);
+      handle.addEventListener('pointercancel', end);
+      handle.addEventListener('dblclick', () => set(WIDTH[side], true));
+      handle.addEventListener('keydown', e => {
+        const d = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+        if (d) { set(panel.offsetWidth + sign * d, true); e.preventDefault(); }
+      });
+      set(prefs.get(side, WIDTH[side]), false);
+      shell.appendChild(handle);
+    });
+
+    // ---------- What the kit draws for each frame, built once ----------
+    const parts = {};   // frame id -> { box, name, states }
+    const idOf = new WeakMap();
+    ids.forEach(id => {
+      const f = F[id];
+      const box = make('div', 'proto-box');
+      const name = make('div', 'proto-name');
+      name.title = f.name;
+      name.append(statusMark(f.status), make('span', 'proto-name-text', f.name));
+      if (attr(f.el, 'question')) name.appendChild(make('span', 'proto-ask', '?'));
+      idOf.set(name, id);
+      let states = null;
+      if (f.states.length) {
+        states = make('div', 'proto-states');
+        states.setAttribute('role', 'group');
+        states.setAttribute('aria-label', 'State of ' + f.name);
+        states.appendChild(make('span', 'proto-states-label', 'State'));
+        f.states.forEach(s => {
+          const b = make('button', 'proto-button', s);
+          b.type = 'button';
+          b.setAttribute('aria-pressed', String(behaviour.state(f.el) === s));
+          b.addEventListener('click', () => {
+            if (mode === 'canvas') select(id);
+            behaviour.setState(f.el, s);
+          });
+          states.appendChild(b);
+        });
+        idOf.set(states, id);
+      }
+      parts[id] = { box, name, states };
+      over.append(box, name);
+      if (states) over.appendChild(states);
+    });
+
+    // ---------- Sections and where each frame stands ----------
+    // A section is a row of frames in document order; a frame with data-proto-below is a side
+    // screen and sits in a second row under the frame it names, so the main path reads left to right.
+    const GAP = 280, ROW_GAP = 360, SECTION_GAP = 520, PAD = 140, BEZEL = 14;
+    const pos = {}, size = {};
+    const frameBox = id => ({ x: pos[id].x, y: pos[id].y, w: size[id].w, h: size[id].h });
+    // A frame with its state switch under it: for the layout and the section boxes, not for arrow ends.
+    const statesHeight = id => (parts[id].states ? parts[id].states.offsetHeight + 20 : 0);
+    const wideBox = id => { const b = frameBox(id); return { ...b, h: b.h + statesHeight(id) }; };
+    function sectionBox(s) {
+      const b = s.frames.map(wideBox);
+      const x = Math.min(...b.map(q => q.x)) - PAD, y = Math.min(...b.map(q => q.y)) - PAD;
+      return { x, y, w: Math.max(...b.map(q => q.x + q.w)) + PAD - x, h: Math.max(...b.map(q => q.y + q.h)) + PAD - y };
+    }
+    function allBox() {
+      const b = board.sections.map(sectionBox), x = Math.min(...b.map(q => q.x)), y = Math.min(...b.map(q => q.y)) - 60;
+      return { x, y, w: Math.max(...b.map(q => q.x + q.w)) - x, h: Math.max(...b.map(q => q.y + q.h)) - y };
+    }
+    function layout() {
+      ids.forEach(id => {
+        const el = F[id].el;
+        size[id] = { w: el.offsetWidth || F[id].size[0], h: el.offsetHeight || F[id].size[1] };
+        if (parts[id].states) parts[id].states.style.width = size[id].w + 'px';
+      });
+      let y = 0;
+      board.sections.forEach(s => {
+        const isSide = id => F[id].below && F[id].below !== id;
+        const main = s.frames.filter(id => !isSide(id)), side = s.frames.filter(isSide);
+        let x = 0;
+        main.forEach(id => { pos[id] = { x, y }; x += size[id].w + GAP; });
+        if (side.length) {
+          const y2 = y + Math.max(0, ...main.map(id => size[id].h + statesHeight(id))) + ROW_GAP;
+          let end = -Infinity;
+          side.forEach(id => {
+            const parent = pos[F[id].below];
+            const x2 = Math.max(parent ? parent.x : 0, end + GAP);
+            pos[id] = { x: x2, y: y2 };
+            end = x2 + size[id].w;
+          });
+        }
+        const b = sectionBox(s);
+        y = b.y + b.h + SECTION_GAP + PAD;
+      });
+      ids.forEach(id => { F[id].el.style.left = pos[id].x + 'px'; F[id].el.style.top = pos[id].y + 'px'; });
+      shell.querySelectorAll('.proto-section, .proto-section-name').forEach(el => el.remove());
+      board.sections.forEach(s => {
+        const b = sectionBox(s), el = make('div', 'proto-section');
+        el.style.cssText = `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`;
+        const name = make('div', 'proto-section-name', s.name);
+        name.style.cssText = `left:${b.x}px;top:${b.y}px`;
+        over.appendChild(name);
+        under.appendChild(el);
+      });
+      place();
+    }
+    // Put each frame's own parts where the frame is. In play the state switch moves above the frame.
+    function place() {
+      const playing = mode === 'play';
+      ids.forEach(id => {
+        const p = pos[id], s = size[id], o = parts[id];
+        o.box.style.cssText = `left:${p.x}px;top:${p.y}px;width:${s.w}px;height:${s.h}px`;
+        o.name.style.cssText = `left:${p.x}px;top:${p.y}px;max-width:${s.w}px`;
+        if (!o.states) return;
+        o.states.hidden = playing && id !== current;
+        o.states.classList.toggle('proto-above', playing);
+        o.states.style.left = p.x + 'px';
+        o.states.style.top = (playing ? p.y - (isPhone(id) ? BEZEL : 0) : p.y + s.h + 20) + 'px';
+      });
+      const body = playing && current && isPhone(current) ? frameBox(current) : null;
+      phone.hidden = !body;
+      if (body) phone.style.cssText = `left:${body.x - BEZEL}px;top:${body.y - BEZEL}px;width:${body.w + 2 * BEZEL}px;height:${body.h + 2 * BEZEL}px`;
+    }
+
+    // ---------- Arrows: one per control per destination frame ----------
+    const conns = [];
+    ids.forEach(from => board.controls[from].forEach(control => {
+      const seen = new Set();
+      control.outcomes.forEach(o => {
+        if (o.frame === from || !F[o.frame] || seen.has(o.frame)) return;
+        seen.add(o.frame);
+        conns.push({ from, to: o.frame, control, kind: o.kind });
+      });
+    }));
+
+    // An element's box in world units. Measured against its own frame's box on screen, so a camera
+    // that is still moving cannot skew it. Null when the element is not rendered.
+    function rectIn(id, el) {
+      if (!el.getClientRects().length) return null;
+      const fr = F[id].el.getBoundingClientRect(), r = el.getBoundingClientRect();
+      if (!fr.width) return null;
+      const k = fr.width / size[id].w;
+      return { x: pos[id].x + (r.left - fr.left) / k, y: pos[id].y + (r.top - fr.top) / k, w: r.width / k, h: r.height / k };
+    }
+    // The part of a frame an element can be seen through: the frame, cut by its scrolling areas.
+    function windowOf(id, el) {
+      let w = frameBox(id);
+      for (let a = el.parentElement && el.parentElement.closest(sel('scroll')); a && F[id].el.contains(a); a = a.parentElement && a.parentElement.closest(sel('scroll'))) {
+        const r = rectIn(id, a);
+        if (!r) continue;
+        const x = Math.max(w.x, r.x), y = Math.max(w.y, r.y);
+        w = { x, y, w: Math.min(w.x + w.w, r.x + r.w) - x, h: Math.min(w.y + w.h, r.y + r.h) - y };
+      }
+      return w;
+    }
+    const inView = (r, w) => r.x + r.w / 2 >= w.x - 1 && r.x + r.w / 2 <= w.x + w.w + 1 && r.y + r.h / 2 >= w.y - 1 && r.y + r.h / 2 <= w.y + w.h + 1;
+
+    // Arrow rules, the same for every frame:
+    // 1. Soft curves along a fixed route of gaps and lanes; an arrow never crosses another frame.
+    // 2. Destination next door (same row, no frame between): leave from the control's side, turn in
+    //    the middle of the gap, enter the destination's side.
+    // 3. Otherwise: leave flat to the frame's own edge, go up or down in the side gap (never across
+    //    the frame's own content) to the gap between rows and run along a lane there; with rows
+    //    between, change rows through an empty vertical channel; enter the destination's top or
+    //    bottom edge. Channels never pass through another section.
+    // 4. Every arrow has its own lane in a gap or channel (LANE apart), so lines never overlap, and
+    //    arrows that enter one edge are spread along it in the order of where they come from.
+    const LANE = 18, CORNER = 220;
+    let bands = [], boxes = [], used = {};
+    const turn = key => (used[key] = (used[key] ?? -1) + 1);
+    const alt = n => (n % 2 ? 1 : -1) * Math.ceil(n / 2);   // 0, 1, -1, 2, -2 ...
+    function prepareBands() {
+      // The name above a frame counts as part of the frame.
+      boxes = ids.map(id => { const b = wideBox(id); return { id, ...b, y: b.y - 40, h: b.h + 40 }; });
+      bands = [];
+      [...boxes].sort((p, q) => p.y - q.y).forEach(b => {
+        const last = bands[bands.length - 1];
+        if (last && b.y <= last.b) last.b = Math.max(last.b, b.y + b.h); else bands.push({ a: b.y, b: b.y + b.h });
+      });
+    }
+    const bandOf = b => bands.findIndex(p => b.y >= p.a && b.y <= p.b);
+    // A horizontal lane in the gap below band g (g = -1: above the first band).
+    const laneIn = g => {
+      const n = turn('lane' + g);
+      if (g < 0) return bands[0].a - 60 - n * LANE;
+      if (g >= bands.length - 1) return bands[g].b + 60 + n * LANE;
+      return (bands[g].b + bands[g + 1].a) / 2 + alt(n) * LANE;
+    };
+    const sectionOf = id => board.sections.find(s => s.frames.includes(id));
+    const crossesOtherSection = (x, y1, y2, from, to) => board.sections.some(s => {
+      if (s === sectionOf(from) || s === sectionOf(to)) return false;
+      const b = sectionBox(s);
+      return x > b.x && x < b.x + b.w && Math.max(y1, y2) > b.y && Math.min(y1, y2) < b.y + b.h;
+    });
+    const clearColumn = (x, y1, y2) => boxes.every(b => x < b.x - 24 || x > b.x + b.w + 24 || Math.max(y1, y2) < b.y || Math.min(y1, y2) > b.y + b.h);
+    function curve(points) {
+      const p = points.filter((q, i) => !i || Math.abs(q.x - points[i - 1].x) + Math.abs(q.y - points[i - 1].y) > 0.5);
+      let d = `M${p[0].x} ${p[0].y}`;
+      for (let i = 1; i < p.length - 1; i++) {
+        const a = p[i - 1], b = p[i], c = p[i + 1];
+        const r = Math.min(CORNER, Math.hypot(b.x - a.x, b.y - a.y) / 2, Math.hypot(c.x - b.x, c.y - b.y) / 2);
+        const toward = (q, j) => ({ x: b.x + Math.sign(q.x - b.x) * j, y: b.y + Math.sign(q.y - b.y) * j });
+        const m = toward(a, r), n = toward(c, r);
+        d += `L${m.x} ${m.y}C${(m.x + 2 * b.x) / 3} ${(m.y + 2 * b.y) / 3} ${(n.x + 2 * b.x) / 3} ${(n.y + 2 * b.y) / 3} ${n.x} ${n.y}`;
+      }
+      const z = p[p.length - 1], y = p[p.length - 2] || z;
+      return { d: d + `L${z.x} ${z.y}`, start: p[0], end: z, angle: Math.atan2(z.y - y.y, z.x - y.x) * 180 / Math.PI };
+    }
+    // How an arrow reaches its frame: from the side when it is next door, else into the top or bottom edge.
+    function approach(s, c) {
+      const A = frameBox(c.from), T = frameBox(c.to), bf = bandOf(A), bt = bandOf(T);
+      const sy = clamp(s.y + s.h / 2, A.y + 4, A.y + A.h - 4);
+      const rightward = T.x >= A.x + A.w;
+      const between = boxes.some(b => b.id !== c.from && b.id !== c.to && bandOf(b) === bf &&
+        b.x < Math.max(A.x, T.x) && b.x + b.w > Math.min(A.x + A.w, T.x + T.w));
+      const adjacent = Math.abs(T.y - A.y) < 2 && (rightward || T.x + T.w <= A.x) && !between;
+      const down = bt > bf || (bt === bf && sy > A.y + A.h / 2);
+      return { A, T, bf, bt, sy, rightward, adjacent, down, top: bt === bf ? !down : down };
+    }
+    function route(s, c, ap, tx) {
+      const { A, T, bf, bt, sy, rightward, down, top: entersTop } = ap;
+      const sx = s.x + s.w / 2;
+      const x0 = s.unseen ? (rightward ? A.x + A.w : A.x) : clamp(rightward ? s.x + s.w : s.x, A.x, A.x + A.w);
+      if (ap.adjacent) {
+        const edgeA = rightward ? A.x + A.w : A.x, edgeT = rightward ? T.x : T.x + T.w;
+        const gx = (edgeA + edgeT) / 2 + alt(turn('gap' + Math.min(edgeA, edgeT))) * LANE;
+        const ty = clamp(sy, T.y + 40, T.y + Math.min(T.h, 900) - 40);
+        return curve([{ x: x0, y: sy }, { x: edgeA, y: sy }, { x: gx, y: sy }, { x: gx, y: ty }, { x: edgeT, y: ty }]);
+      }
+      const gOut = down ? bf : bf - 1;
+      const gIn = bt === bf ? gOut : down ? bt - 1 : bt;
+      // Leave by the side facing the destination; straight above or below it, by the side nearest the control.
+      const mid = A.x + A.w / 2;
+      const leftSide = Math.abs(tx - mid) < A.w / 2 ? sx < mid : tx < mid;
+      const n = turn('side' + c.from + leftSide);
+      const ex = leftSide ? A.x - 70 - n * LANE : A.x + A.w + 70 + n * LANE;
+      const y1 = laneIn(gOut);
+      // The second point is on the frame's edge: the curve starts only outside the frame itself.
+      const start = [{ x: s.unseen ? (leftSide ? A.x : A.x + A.w) : clamp(leftSide ? s.x : s.x + s.w, A.x, A.x + A.w), y: sy }, { x: leftSide ? A.x : A.x + A.w, y: sy }, { x: ex, y: sy }, { x: ex, y: y1 }];
+      const end = { x: tx, y: entersTop ? T.y : T.y + T.h };
+      if (gIn === gOut) return curve([...start, { x: tx, y: y1 }, end]);
+      const y2 = laneIn(gIn);
+      const all = board.sections.map(sectionBox);
+      const farLeft = Math.min(...all.map(b => b.x)) - 60, farRight = Math.max(...all.map(b => b.x + b.w)) + 60;
+      const channels = [T.x - GAP / 2, T.x + T.w + GAP / 2, A.x - GAP / 2, A.x + A.w + GAP / 2, farLeft, farRight]
+        .filter(x => clearColumn(x, y1, y2) && !crossesOtherSection(x, y1, y2, c.from, c.to))
+        .sort((p, q) => Math.abs(p - sx) + Math.abs(p - tx) - Math.abs(q - sx) - Math.abs(q - tx));
+      const c0 = channels[0] ?? farLeft;
+      // Channels at the outer edges widen outwards; one in a gap alternates left and right of its middle.
+      const m = turn('channel' + c0);
+      const cx = c0 === farLeft ? c0 - m * LANE : c0 === farRight ? c0 + m * LANE : c0 + alt(m) * LANE;
+      return curve([...start, { x: cx, y: y1 }, { x: cx, y: y2 }, { x: tx, y: y2 }, end]);
+    }
+    function drawArrows() {
+      used = {};
+      prepareBands();
+      // Every arrow is routed, shown or not, so that showing a back arrow moves none of the others.
+      const plans = conns.map(c => {
+        let s = rectIn(c.from, c.control.el);
+        if (!s) return null;
+        // A control scrolled out of view sends its arrow from the frame's edge, level with where it left the view.
+        const w = windowOf(c.from, c.control.el);
+        if (!inView(s, w)) s = { x: s.x, y: clamp(s.y + s.h / 2, w.y + 12, w.y + w.h - 12), w: s.w, h: 0, unseen: true };
+        return { c, s, ap: approach(s, c) };
+      });
+      const entries = {};
+      plans.forEach(p => { if (p && !p.ap.adjacent) (entries[p.c.to + (p.ap.top ? ' top' : ' bottom')] ||= []).push(p); });
+      Object.values(entries).forEach(list => {
+        list.sort((p, q) => (p.s.x + p.s.w / 2) - (q.s.x + q.s.w / 2));
+        list.forEach((p, i) => { p.tx = p.ap.T.x + p.ap.T.w * (i + 1) / (list.length + 1); });
+      });
+      let out = '';
+      plans.forEach(p => {
+        if (!p) return;
+        const { c } = p, g = route(p.s, c, p.ap, p.tx);
+        if (c.kind === 'back' && selected !== c.from) return;
+        const related = selected && (c.from === selected || c.to === selected);
+        const isLit = lit && lit.id === c.from && lit.number === c.control.number;
+        const at = q => `style="transform:translate(${q.x}px,${q.y}px)`;
+        out += `<g class="proto-arrow proto-${c.kind}${related ? ' proto-related' : selected ? ' proto-dim' : ''}${isLit ? ' proto-lit' : ''}">` +
+          `<path class="proto-arrow-halo" d="${g.d}"/><path class="proto-arrow-line" d="${g.d}"/>` +
+          `<circle class="proto-arrow-dot" r="3.5" ${at(g.start)} scale(calc(1 / var(--proto-k)))"/>` +
+          `<path class="proto-arrow-head" d="M1 0L-10 -5.5L-10 5.5z" ${at(g.end)} rotate(${g.angle}deg) scale(calc(1 / var(--proto-k)))"/></g>`;
+      });
+      arrows.innerHTML = out;
+    }
+
+    // ---------- Marks on the frames: numbers, outlines, questions ----------
+    function mark(className, r, text) {
+      const el = make('div', className, text);
+      el.style.cssText = `left:${r.x}px;top:${r.y}px` + (r.w == null ? '' : `;width:${r.w}px;height:${r.h}px`);
+      marks.appendChild(el);
+      return el;
+    }
+    function drawMarks(id) {
+      const outside = new Map();   // scrolling area -> numbered controls above and below what it shows
+      board.controls[id].forEach(c => {
+        const r = rectIn(id, c.el);
+        if (!r) return;
+        const w = windowOf(id, c.el), seen = inView(r, w);
+        const isLit = lit && lit.id === id && lit.number === c.number && c.number != null;
+        const branch = c.outcomes.length && c.outcomes[0].kind === 'branch' ? ' proto-branch' : '';
+        if (seen && (c.el.hasAttribute(P + 'hotspot') || (id === selected && mode === 'canvas' && c.outcomes.length) || isLit)) {
+          const x = Math.max(r.x, w.x), y = Math.max(r.y, w.y);   // cut where its scrolling area cuts the control
+          mark('proto-spot' + branch + (isLit ? ' proto-lit' : ''), { x, y, w: Math.min(r.x + r.w, w.x + w.w) - x, h: Math.min(r.y + r.h, w.y + w.h) - y });
+        }
+        if (c.number == null) return;
+        if (seen) { mark('proto-number' + (isLit ? ' proto-lit' : ''), { x: r.x + r.w, y: r.y }, c.number); return; }
+        const area = c.el.parentElement.closest(sel('scroll'));
+        if (!area || !F[id].el.contains(area)) return;
+        if (!outside.has(area)) outside.set(area, { above: [], below: [] });
+        outside.get(area)[r.y + r.h / 2 < w.y ? 'above' : 'below'].push(c);
+      });
+      // Numbers that are scrolled out of view gather at the edge of their area; a press scrolls to the first.
+      outside.forEach((sides, area) => {
+        const a = rectIn(id, area);
+        if (!a) return;
+        ['above', 'below'].forEach(side => {
+          const list = sides[side];
+          if (!list.length) return;
+          const b = make('button', 'proto-pill proto-' + side);
+          b.type = 'button';
+          b.innerHTML = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${side === 'below' ? 'm2 4 4 4 4-4' : 'm2 8 4-4 4 4'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+          b.appendChild(document.createTextNode(list.map(c => c.number).join(' ')));
+          b.setAttribute('aria-label', 'Control ' + list.map(c => c.number).join(', ') + ' is further ' + (side === 'below' ? 'down' : 'up') + '; scroll to it');
+          b.style.cssText = `left:${a.x + a.w / 2}px;top:${side === 'below' ? a.y + a.h - 12 : a.y + 12}px`;
+          b.addEventListener('click', () => {
+            const target = (side === 'below' ? list[0] : list[list.length - 1]).el.getBoundingClientRect(), shown = area.getBoundingClientRect();
+            const k = shown.height / area.offsetHeight || 1;
+            area.scrollBy({ top: ((target.top + target.height / 2) - (shown.top + shown.height / 2)) / k, behavior: 'smooth' });
+          });
+          marks.appendChild(b);
+        });
+      });
+      F[id].questions.forEach(q => {
+        if (q.el === F[id].el) return;   // a question on the frame itself sits beside its name
+        const r = rectIn(id, q.el);
+        if (r && inView(r, windowOf(id, q.el))) mark('proto-ask', { x: r.x + r.w, y: r.y }, '?');
+      });
+    }
+    function draw() {
+      queued = false;
+      if (!ready) return;
+      marks.textContent = '';
+      if (mode === 'play') { arrows.innerHTML = ''; drawMarks(current); return; }
+      ids.forEach(drawMarks);
+      drawArrows();
+    }
+    let queued = false;
+    const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+
+    // ---------- Camera ----------
+    function apply(smooth) {
+      const t = `translate(${cam.x}px, ${cam.y}px) scale(${cam.k})`;
+      [world, under, over].forEach(el => { el.classList.toggle('proto-smooth', !!smooth); el.style.transform = t; });
+      // The kit's own layers only: a property set above the slot would restyle every screen on each zoom.
+      under.style.setProperty('--proto-k', cam.k);
+      over.style.setProperty('--proto-k', cam.k);
+      // Zoomed far out, what could no longer be read steps back: first the numbers and the state
+      // switches, then the names. The status marks stay at every zoom.
+      over.classList.toggle('proto-far', cam.k < 0.4);
+      over.classList.toggle('proto-tiny', cam.k < 0.2);
+      if (cam.k !== shownZoom) { shownZoom = cam.k; emit('zoom', cam.k); }
+    }
+    function fitBox(b, margin, smooth) {
+      const w = viewport.clientWidth, h = viewport.clientHeight;
+      if (!ready || !w || !h) return;
+      const k = clamp(Math.min(1, (w - 2 * margin) / b.w, (h - 2 * margin) / b.h), 0.03, 4);
+      cam = { k, x: (w - b.w * k) / 2 - b.x * k, y: (h - b.h * k) / 2 - b.y * k };
+      apply(smooth);
+    }
+    function zoomAt(f, px = viewport.clientWidth / 2, py = viewport.clientHeight / 2) {
+      if (!ready) return;
+      const k = clamp(cam.k * f, 0.03, 4);
+      cam = { k, x: px - (px - cam.x) * k / cam.k, y: py - (py - cam.y) * k / cam.k };
+      apply();
+    }
+    // The whole board when that leaves it at a quarter size or more; else the first section, and
+    // never smaller than a quarter, so the names can be read at the first view.
+    function firstView() {
+      fitBox(allBox(), 60, false);
+      if (cam.k >= 0.25) return;
+      const b = sectionBox(board.sections[0]);
+      fitBox({ ...b, y: b.y - 60, h: b.h + 60 }, 40, false);
+      if (cam.k >= 0.25) return;
+      cam = { k: 0.25, x: 40 - b.x * 0.25, y: 72 - b.y * 0.25 };
+      apply();
+    }
+
+    // ---------- Selection, canvas and play ----------
+    function writeHash() {
+      const hash = mode === 'play' ? '#play:' + current : selected ? '#' + selected : '';
+      try { history.replaceState(null, '', location.pathname + location.search + hash); } catch { /* the address stays as it was */ }
+    }
+    function setHover(id) {
+      if (hovered === id) return;
+      [hovered, id].forEach((h, i) => { if (h && parts[h]) { parts[h].box.classList.toggle('proto-hover', !!i); parts[h].name.classList.toggle('proto-hover', !!i); } });
+      hovered = id;
+    }
+    function select(id) {
+      id = id && F[id] ? id : null;
+      if (selected === id) return;
+      selected = id;
+      ids.forEach(f => { parts[f].box.classList.toggle('proto-selected', f === id); parts[f].name.classList.toggle('proto-selected', f === id); });
+      writeHash();
+      redraw();
+      emit('select', id);
+    }
+    function fitPlay() {
+      const b = frameBox(current), bezel = isPhone(current) ? BEZEL : 0;
+      // The state switch stands above the frame at a fixed size on screen, so it needs a taller margin.
+      fitBox({ x: b.x - bezel, y: b.y - bezel, w: b.w + 2 * bezel, h: b.h + 2 * bezel }, parts[current].states ? 60 : 32, false);
+    }
+    function show(id) {
+      if (openPopover) openPopover.close();
+      current = id;
+      ids.forEach(f => F[f].el.classList.toggle('proto-current', f === id));
+      place();
+      select(id);
+      writeHash();
+      fitPlay();
+      redraw();
+    }
+    function focus(id, smooth = true) {
+      if (!F[id]) return;
+      if (mode === 'play') return show(id);
+      if (openPopover) openPopover.close();
+      select(id);
+      fitBox(wideBox(id), 80, smooth);
+    }
+    function play(id, as) {
+      if (!ready) return;
+      if (!F[id]) id = (board.paths.find(p => F[p.start]) || {}).start || ids[0];
+      const path = board.paths.find(p => p.start === id && (!as || p.role === as));
+      role = as || (path ? path.role : null);
+      mode = 'play';
+      root.classList.add('proto-play');
+      shell.classList.add('proto-play');
+      show(id);
+      emit('mode', mode);
+    }
+    function stop() {
+      if (mode !== 'play') return;
+      if (openPopover) openPopover.close();
+      mode = 'canvas';
+      role = null;
+      current = null;
+      root.classList.remove('proto-play');
+      shell.classList.remove('proto-play');
+      ids.forEach(f => F[f].el.classList.remove('proto-current'));
+      place();
+      writeHash();
+      if (selected) fitBox(wideBox(selected), 80, false); else firstView();
+      redraw();
+      emit('mode', mode);
+    }
+
+    // ---------- Clicks on the screens ----------
+    function follow(o) {
+      const target = F[o.frame];
+      if (!target) return;
+      if (o.state && target.states.includes(o.state)) behaviour.setState(target.el, o.state);
+      if (mode === 'play') { if (o.frame !== current) show(o.frame); } else focus(o.frame);
+    }
+    function offer(control, outcomes) {
+      const own = control.closest(sel('frame')).id;
+      const list = make('div', 'proto-outcomes');
+      list.appendChild(make('div', 'proto-heading', 'Choose what happens'));
+      let box = null;
+      outcomes.forEach(o => {
+        const b = make('button', 'proto-row');
+        b.type = 'button';
+        b.appendChild(make('span', '', o.frame === own ? 'Stays on this screen' : F[o.frame].name));
+        if (o.state) b.appendChild(make('span', 'proto-quiet', o.state));
+        b.addEventListener('click', () => { box.close(); follow(o); });
+        list.appendChild(b);
+      });
+      box = popover(control, list);
+    }
+    viewport.addEventListener('click', e => {
+      if (!(e.target instanceof Element)) return;
+      const frameEl = e.target.closest(sel('frame'));
+      if (!frameEl || !F[frameEl.id] || F[frameEl.id].el !== frameEl) return;
+      if (mode === 'canvas') select(frameEl.id);
+      const control = e.target.closest(sel('to') + ',' + sel('needs-choice'));
+      if (!control || !frameEl.contains(control)) return;
+      e.preventDefault();
+      if (control.disabled) return;   // on a link or a hotspot "disabled" is only a property; the click still arrives
+      const outcomes = behaviour.outcomes(control).filter(o => F[o.frame]);
+      if (outcomes.length === 1) follow(outcomes[0]);
+      else if (outcomes.length) offer(control, outcomes);
+    });
+
+    // ---------- Pointer, wheel and keyboard ----------
+    let drag = null, space = false;
+    const frameAt = t => {
+      if (!(t instanceof Element)) return null;
+      const el = t.closest(sel('frame'));
+      if (el) return F[el.id] && F[el.id].el === el ? el.id : null;
+      const part = t.closest('.proto-name, .proto-states');
+      return part ? idOf.get(part) : null;
+    };
+    viewport.addEventListener('pointerdown', e => {
+      const t = e.target;
+      if (t.closest('.proto-states, .proto-pill')) return;
+      const onScreen = t.closest(sel('frame'));
+      if (!(e.button === 1 || space || (e.button === 0 && !onScreen))) return;
+      drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, pick: e.button === 0 && !space && mode === 'canvas' ? frameAt(t) : undefined };
+      viewport.setPointerCapture(e.pointerId);
+      viewport.classList.add('proto-dragging');
+      e.preventDefault();
+    });
+    viewport.addEventListener('pointermove', e => {
+      if (!drag) return;
+      if (!drag.moved && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 4) return;
+      drag.moved = true;
+      cam.x = drag.cx + e.clientX - drag.x;
+      cam.y = drag.cy + e.clientY - drag.y;
+      apply();
+    });
+    const release = () => {
+      // A press that did not move is a click: on a name it selects that frame, on the ground it deselects.
+      if (drag && !drag.moved && drag.pick !== undefined) select(drag.pick);
+      drag = null;
+      viewport.classList.remove('proto-dragging');
+    };
+    viewport.addEventListener('pointerup', release);
+    viewport.addEventListener('pointercancel', () => { drag = null; viewport.classList.remove('proto-dragging'); });
+    viewport.addEventListener('dblclick', e => { const name = e.target.closest('.proto-name'); if (name) focus(idOf.get(name)); });
+    viewport.addEventListener('pointerover', e => setHover(mode === 'canvas' ? frameAt(e.target) : null));
+    viewport.addEventListener('pointerleave', () => setHover(null));
+    const scrollsItself = el => {
+      for (let e = el; e instanceof Element && e !== world; e = e.parentElement) {
+        const o = getComputedStyle(e).overflowY;
+        if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight) return true;
+      }
+      return false;
+    };
+    viewport.addEventListener('wheel', e => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const r = viewport.getBoundingClientRect();
+        return zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0025)), e.clientX - r.left, e.clientY - r.top);
+      }
+      if (mode === 'play' && scrollsItself(e.target)) return;   // a list inside the screen scrolls itself
+      e.preventDefault();
+      const f = e.deltaMode ? 30 : 1;
+      if (mode === 'canvas') cam.x -= (e.shiftKey ? e.deltaY : e.deltaX) * f;
+      if (!e.shiftKey) cam.y -= e.deltaY * f;
+      apply();
+    }, { passive: false });
+    window.addEventListener('keydown', e => {
+      // The element really typed into, also inside the shadow root: a text box must not pan or zoom.
+      const t = e.composedPath()[0];
+      if (t instanceof Element && (t.matches('input, textarea, select') || t.isContentEditable)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === 'Space') { space = true; viewport.classList.add('proto-grab'); if (t === document.body) e.preventDefault(); }
+      else if (e.key === 'Escape') { if (mode === 'play') stop(); else select(null); }
+      else if (e.shiftKey && e.code === 'Digit1') fitBox(allBox(), 60, true);
+      else if (e.shiftKey && e.code === 'Digit2') { if (selected) fitBox(wideBox(selected), 80, true); }
+      else if (e.key === '+' || e.key === '=') zoomAt(1.25);
+      else if (e.key === '-') zoomAt(0.8);
+    });
+    window.addEventListener('keyup', e => { if (e.code === 'Space') { space = false; viewport.classList.remove('proto-grab'); } });
+    window.addEventListener('blur', () => { space = false; viewport.classList.remove('proto-grab'); });
+
+    // ---------- Keeping the drawing current ----------
+    behaviour.onChange(frameEl => {
+      const o = parts[frameEl.id];
+      if (o && o.states && F[frameEl.id].el === frameEl) {
+        const now = behaviour.state(frameEl);
+        o.states.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === now)));
+      }
+      redraw();
+      emit('state', frameEl.id);
+    });
+    world.addEventListener('scroll', redraw, true);   // scrolling inside a frame moves its controls
+    window.addEventListener('load', redraw);          // so does a picture that arrives late
+    new ResizeObserver(() => { if (ready && mode === 'play') fitPlay(); }).observe(viewport);
+
+    // ---------- Links: #frame-id selects a frame, #play:frame-id plays from it ----------
+    function openLink() {
+      let hash = location.hash.slice(1);
+      try { hash = decodeURIComponent(hash); } catch { /* read as written */ }
+      if (hash.startsWith('play:') && F[hash.slice(5)]) { play(hash.slice(5)); return true; }
+      if (!F[hash]) return false;
+      if (mode === 'play') stop();
+      focus(hash, false);
+      return true;
+    }
+    window.addEventListener('hashchange', openLink);
+
+    // The first layout needs the kit's stylesheet inside the shadow root: until it has loaded the
+    // regions are hidden and nothing is measured. A stylesheet that fails to load still shows the board.
+    function begin() {
+      if (ready) return;
+      shell.hidden = false;
+      ready = true;
+      layout();
+      if (!openLink()) firstView();
+      draw();
+      emit('theme', theme);
+    }
+    link.addEventListener('load', begin);
+    link.addEventListener('error', begin);
+
+    return {
+      root: shadow, top, left, right, board,
+      mode: () => mode,
+      selected: () => selected,
+      role: () => role,
+      select,
+      focus: id => focus(id),
+      play, stop,
+      state: id => (F[id] ? behaviour.state(F[id].el) : null),
+      setState(id, name) { if (F[id]) behaviour.setState(F[id].el, name); },
+      zoom: () => cam.k,
+      zoomBy: f => zoomAt(f),
+      fit() { if (mode === 'play') fitPlay(); else fitBox(allBox(), 60, true); },
+      fitSelection() { if (selected && mode === 'canvas') fitBox(wideBox(selected), 80, true); },
+      arrows(on) { if (on !== undefined) setShown('arrows', on, true); return shows.arrows; },
+      markers(on) { if (on !== undefined) setShown('markers', on, true); return shows.markers; },
+      theme(name) { if (name !== undefined) setTheme(name, true); return theme; },
+      textSize(n) { if (n !== undefined) setTextSize(n, true); return textSize; },
+      highlight(id, number) { lit = id == null ? null : { id, number }; redraw(); },
+      on(type, fn) { (listeners[type] ||= []).push(fn); },
+    };
+  }
 
 
   // ==========================================================================
