@@ -398,7 +398,7 @@ What to port from the draft, translated to English and moved to the new contract
 
 ### Task 7: The top bar
 
-**Agent:** `impl-opus-medium` (opus, medium) - interface work
+**Agent:** `impl-fable-medium` (fable, medium) - interface work; the owner allowed Fable for this build on 2026-12-09
 **Worktree:** own - `t7-topbar`, base = main at dispatch
 **Review:** plan-level
 **Parallel:** wave 2 - alongside Tasks 8, 9; after Tasks 1 and 2 (needs their OUTPUT: `ui`, `check()`, `reviewStore`, `reviewText()`)
@@ -415,7 +415,7 @@ What to port from the draft, translated to English and moved to the new contract
 
 ### Task 8: The left panel
 
-**Agent:** `impl-opus-medium` (opus, medium) - interface work
+**Agent:** `impl-fable-medium` (fable, medium) - interface work; the owner allowed Fable for this build on 2026-12-09
 **Worktree:** own - `t8-layers`, base = main at dispatch
 **Review:** plan-level
 **Parallel:** wave 2 - alongside Tasks 7, 9; after Task 1 (needs its OUTPUT: `ui`, `board`)
@@ -430,7 +430,7 @@ What to port from the draft, translated to English and moved to the new contract
 
 ### Task 9: The inspector
 
-**Agent:** `impl-opus-medium` (opus, medium) - interface work
+**Agent:** `impl-fable-medium` (fable, medium) - interface work; the owner allowed Fable for this build on 2026-12-09
 **Worktree:** own - `t9-inspector`, base = main at dispatch
 **Review:** plan-level
 **Parallel:** wave 2 - alongside Tasks 7, 8; after Tasks 1 and 2 (needs their OUTPUT: `ui`, `board`, `reviewStore`)
@@ -462,7 +462,7 @@ What to port from the draft, translated to English and moved to the new contract
 |---|---|---|---|---|
 | 0 | 0 | `impl-sonnet-low` | `t0-skeleton` | nothing |
 | 1 | 1, 2, 3, 4, 5, 6 | `impl-opus-high`, `impl-opus-medium`, `impl-sonnet-medium`, `impl-opus-high`, `impl-sonnet-medium`, `impl-sonnet-medium` | `t1-canvas`, `t2-check`, `t3-behaviour`, `t4-demo`, `t5-rules`, `t6-docs` | Task 0 merged |
-| 2 | 7, 8, 9 | `impl-opus-medium` x3 | `t7-topbar`, `t8-layers`, `t9-inspector` | Tasks 1 and 2 merged (Task 8 needs only Task 1) |
+| 2 | 7, 8, 9 | `impl-fable-medium` x3 | `t7-topbar`, `t8-layers`, `t9-inspector` | Tasks 1 and 2 merged (Task 8 needs only Task 1) |
 | 3 | 10 | inline, `review-first`, `audit-visual` | none | everything merged |
 
 Six tasks run at once in wave 1 and three in wave 2; only Task 0 and Task 10 run alone. The longest chain is 0, 1, one of 7 to 9, 10.
