@@ -1273,7 +1273,184 @@
   // ==========================================================================
   // 8. Inspector
   // ==========================================================================
-  function renderInspector(ui) {}
+  function renderInspector(ui) {
+    const board = ui.board, F = board.frames;
+    const STATUS_WORDS = { design: 'Design', approved: 'Approved', built: 'Built' };
+    const panel = make('div', 'proto-in');
+    ui.right.appendChild(panel);
+    let live = null;   // the parts of the selected frame's notes that are kept current in place
+
+    const add = (parent, tag, className, text) => parent.appendChild(make(tag, className, text));
+    function block(title, count) {
+      const el = add(panel, 'section', 'proto-in-block');
+      const heading = add(el, 'h2', 'proto-heading', title);
+      if (count != null) { heading.append(' '); add(heading, 'span', 'proto-quiet', count); }
+      return el;
+    }
+    function jump(id) {
+      const b = make('button', 'proto-button proto-quiet', F[id].name);
+      b.type = 'button';
+      b.addEventListener('click', () => ui.focus(id));
+      return b;
+    }
+    // The same line as the arrow on the canvas: solid, dashed for a way back, a ring for an outcome that stays.
+    function glyph(kind) {
+      const svg = document.createElementNS(SVG, 'svg');
+      svg.setAttribute('class', 'proto-in-glyph' + (kind === 'branch' ? ' proto-in-branch' : ''));
+      svg.setAttribute('viewBox', '0 0 16 10');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.innerHTML = kind === 'stay' ? '<circle cx="8" cy="5" r="2.75"/>'
+        : '<path d="M1 5h13"' + (kind === 'back' ? ' stroke-dasharray="3 2"' : '') + '/><path d="M10.5 1.5 14 5l-3.5 3.5"/>';
+      return svg;
+    }
+    // The words on the option that leads to an outcome, so the line can name the choice.
+    function optionFor(f, o) {
+      const el = [...f.el.querySelectorAll(sel('option'))].find(option =>
+        parseDestinations(attr(option, 'option'), f.id).some(d => d.frame === o.frame && d.state === o.state));
+      return el ? el.textContent.trim().replace(/\s+/g, ' ') : '';
+    }
+    function outcomeLine(f, o, first) {
+      const stays = o.frame === f.id, line = make('div', 'proto-in-outcome');
+      line.appendChild(glyph(stays ? 'stay' : o.kind));
+      const words = add(line, 'div');
+      const option = o.from === 'option' ? optionFor(f, o) : '';
+      const lead = o.from !== 'option' ? '' : option ? 'With “' + option + '” chosen, ' : 'After a choice, ';
+      if (stays) words.append(lead ? lead + 'stays on this screen' : first ? 'Stays on this screen' : 'Or stays on this screen');
+      else {
+        words.append(lead ? lead + 'goes to ' : o.kind === 'back' ? 'Goes back to ' : first ? 'Goes to ' : 'Or to ');
+        if (F[o.frame]) words.appendChild(jump(o.frame)); else words.append('“' + o.frame + '”, which is not on the board');
+      }
+      if (o.state) words.append((stays ? ', in' : ' in') + ' state “' + o.state + '”');
+      return line;
+    }
+
+    function renderBoard() {
+      const ids = board.sections.flatMap(s => s.frames);
+      const head = add(panel, 'section', 'proto-in-block');
+      add(head, 'h1', 'proto-in-title', board.title);
+      add(head, 'p', 'proto-in-lead', ids.length + (ids.length === 1 ? ' screen in ' : ' screens in ')
+        + board.sections.length + (board.sections.length === 1 ? ' section' : ' sections'));
+      const counts = add(block('Screens by status'), 'ul', 'proto-in-counts');
+      STATUSES.forEach(status => {
+        const li = add(counts, 'li');
+        li.append(statusMark(status), make('span', '', STATUS_WORDS[status]),
+          make('span', 'proto-in-count', ids.filter(id => F[id].status === status).length));
+      });
+      const how = block('Moving around');
+      ['Click a screen to read its notes here. Click a button on it to follow its arrow.',
+        'Drag or scroll to pan. Hold Control and scroll to zoom, or press + and -.',
+        'Shift+1 fits the whole board, Shift+2 the selected screen. Escape deselects.',
+      ].forEach(line => add(how, 'p', 'proto-in-line', line));
+    }
+
+    function renderFrame(id) {
+      const f = F[id];
+      const head = add(panel, 'section', 'proto-in-block');
+      add(head, 'h1', 'proto-in-title', f.name);
+      const facts = add(head, 'dl', 'proto-in-facts');
+      const fact = (name, ...value) => { add(facts, 'dt', 'proto-quiet', name); add(facts, 'dd').append(...value); };
+      fact('Section', f.section);
+      fact('Size', f.size[0] + ' × ' + f.size[1]);
+      fact('Status', statusMark(f.status), STATUS_WORDS[f.status]);
+      if (f.note) add(head, 'div', 'proto-in-note').innerHTML = f.note;
+
+      const stateButtons = [];
+      if (f.states.length) {
+        const row = add(block('States'), 'div', 'proto-in-states');
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', 'State of ' + f.name);
+        f.states.forEach(s => {
+          const b = add(row, 'button', 'proto-button', s);
+          b.type = 'button';
+          b.setAttribute('aria-pressed', String(ui.state(id) === s));
+          b.addEventListener('click', () => ui.setState(id, s));
+          stateButtons.push(b);
+        });
+      }
+
+      const numbered = board.controls[id].filter(c => c.number != null);
+      if (numbered.length) {
+        const list = add(block('Controls', numbered.length), 'ol', 'proto-in-controls');
+        numbered.forEach(c => {
+          const li = add(list, 'li');
+          add(li, 'span', 'proto-in-number', c.number);
+          const body = add(li, 'div', 'proto-in-control');
+          add(body, 'div', 'proto-in-label', c.label);
+          add(body, 'div', 'proto-in-action', c.action);
+          const seen = new Set();
+          const outcomes = c.outcomes.filter(o => { const key = o.frame + '@' + o.state; return !seen.has(key) && seen.add(key); });
+          if (outcomes.length) outcomes.forEach((o, i) => body.appendChild(outcomeLine(f, o, !i)));
+          else body.appendChild(outcomeLine(f, { frame: id, state: null, kind: 'main', from: 'control' }, true));
+          if (c.requires) add(body, 'div', 'proto-in-requires proto-quiet', c.requires);
+          const on = () => ui.highlight(id, c.number), off = () => ui.highlight(null);
+          li.addEventListener('mouseenter', on);
+          li.addEventListener('mouseleave', off);
+          li.addEventListener('focusin', on);
+          li.addEventListener('focusout', off);
+        });
+      }
+
+      const incoming = board.incoming(id);
+      if (incoming.length) {
+        const list = add(block('Leads here', incoming.length), 'ul', 'proto-in-ways');
+        incoming.forEach(way => {
+          const li = add(list, 'li');
+          li.appendChild(jump(way.from));
+          add(li, 'div', 'proto-quiet', 'through “' + way.label + '”');
+        });
+      }
+
+      if (f.questions.length) {
+        const list = add(block('Open questions', f.questions.length), 'ul', 'proto-in-questions');
+        f.questions.forEach(q => {
+          const li = add(list, 'li');
+          add(li, 'span', 'proto-in-ask', '?').setAttribute('aria-hidden', 'true');
+          add(li, 'span', '', q.text);
+        });
+      }
+
+      // The review box stands at the foot of the panel whatever is above it. It is built once per
+      // selection and then only patched, so the caret never moves while the viewer types.
+      const entry = reviewStore.get(id);
+      const review = add(panel, 'section', 'proto-in-review');
+      const field = add(review, 'label', 'proto-in-field');
+      add(field, 'span', 'proto-in-label', 'Comment for the agent');
+      const box = add(field, 'textarea', 'proto-in-comment');
+      box.rows = 3;
+      box.placeholder = 'What should change on this screen?';
+      box.value = entry.comment;
+      box.addEventListener('input', () => reviewStore.set(id, { comment: box.value }));
+      const approve = add(review, 'label', 'proto-switch');
+      const tick = add(approve, 'input');
+      tick.type = 'checkbox';
+      tick.checked = entry.approved;
+      tick.addEventListener('change', () => reviewStore.set(id, { approved: tick.checked }));
+      approve.append('Approve this screen');
+      live = { id, box, tick, stateButtons };
+    }
+
+    function render(id) {
+      ui.highlight(null);   // a line that is removed never reports the pointer leaving it
+      live = null;
+      panel.textContent = '';
+      ui.right.scrollTop = 0;
+      if (id && F[id]) renderFrame(id); else renderBoard();
+    }
+    ui.on('select', render);
+    ui.on('state', id => {
+      if (!live || live.id !== id) return;
+      const now = ui.state(id);
+      live.stateButtons.forEach(b => b.setAttribute('aria-pressed', String(b.textContent === now)));
+    });
+    // The review changed, here or from the top bar (Clear review). The text box is left alone while it is typed in.
+    reviewStore.onChange(() => {
+      if (!live) return;
+      const entry = reviewStore.get(live.id);
+      live.tick.checked = entry.approved;
+      if (ui.root.activeElement !== live.box && live.box.value !== entry.comment) live.box.value = entry.comment;
+    });
+    render(ui.selected());
+  }
 
 
   // ==========================================================================

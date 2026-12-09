@@ -313,6 +313,81 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 /* ========================================================================== */
 /* F. Inspector */
 /* ========================================================================== */
+/* The notes of the selected frame, top to bottom, and its review box at the foot. Blocks are parted
+   by a hairline; everything is sized in em, so the three text sizes keep the same proportions. */
+.proto-right .proto-in { display: flex; flex-direction: column; min-height: 100%; }
+.proto-right .proto-in-block { display: block; padding: 0 0 1.5em; border-top: 1px solid var(--proto-rule); }
+.proto-right .proto-in-block:first-child { border-top: 0; }
+.proto-right .proto-in-block > * { margin-left: 1.25em; margin-right: 1.25em; }
+.proto-right .proto-in-block > .proto-heading { margin-left: 0; margin-right: 0; }
+.proto-right .proto-in-block > .proto-heading + * { margin-top: .3em; }
+.proto-right .proto-in-title { display: block; margin-top: 1.05em; margin-bottom: 0; font-size: 1.3em; font-weight: 650; line-height: 1.25; overflow-wrap: break-word; }
+.proto-right .proto-in-lead { display: block; margin-top: .5em; margin-bottom: 0; color: var(--proto-ink-2); }
+.proto-right .proto-in-line { display: block; margin-top: 0; margin-bottom: .75em; color: var(--proto-ink-2); }
+.proto-right .proto-in-line:last-child { margin-bottom: 0; }
+
+.proto-right .proto-in-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3em 1.25em; margin-top: 1em; margin-bottom: 0; }
+.proto-right .proto-in-facts > dt { display: block; margin: 0; }
+.proto-right .proto-in-facts > dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5em; min-width: 0; margin: 0; overflow-wrap: break-word; }
+
+/* The note is the board author's own HTML: it wraps, and nothing in it is wider than the panel. */
+.proto-right .proto-in-note { display: block; margin-top: 1.25em; overflow-wrap: break-word; }
+.proto-right .proto-in-note * { max-width: 100%; }
+.proto-right .proto-in-note :where(p, ul, ol, pre, blockquote, table, figure, h1, h2, h3, h4) { margin: .7em 0; font-size: 1em; }
+.proto-right .proto-in-note :where(ul, ol) { padding-left: 1.4em; }
+.proto-right .proto-in-note > :first-child { margin-top: 0; }
+.proto-right .proto-in-note > :last-child { margin-bottom: 0; }
+.proto-right .proto-in-note :where(img, svg, video) { height: auto; }
+.proto-right .proto-in-note :where(table, pre) { display: block; overflow-x: auto; }
+.proto-right .proto-in-note :where(pre, code) { overflow-wrap: normal; }
+.proto-right .proto-in-note :where(a) { color: var(--proto-mark); text-underline-offset: .2em; }
+
+.proto-right .proto-in-states { display: flex; flex-wrap: wrap; gap: .5em; }
+
+.proto-right .proto-in-controls, .proto-right .proto-in-ways, .proto-right .proto-in-questions, .proto-right .proto-in-counts { display: block; margin-top: 0; margin-bottom: 0; padding: 0; list-style: none; }
+.proto-right .proto-in-controls > li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr); gap: 0 .75em; margin: 0 0 1.4em; }
+.proto-right .proto-in-controls > li:last-child { margin-bottom: 0; }
+/* The number the control carries on its frame. */
+.proto-right .proto-in-number {
+  display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%;
+  background: var(--proto-mark); color: var(--proto-ground); font-size: .92em; font-weight: 700; line-height: 1;
+}
+.proto-right .proto-in-control { display: block; min-width: 0; overflow-wrap: break-word; }
+.proto-right .proto-in-label { display: block; font-weight: 650; line-height: 1.3; }
+.proto-right .proto-in-control > .proto-in-label { padding-top: .12em; }
+.proto-right .proto-in-action { display: block; margin-top: .3em; color: var(--proto-ink-2); }
+.proto-right .proto-in-outcome { display: grid; grid-template-columns: 1.25em minmax(0, 1fr); gap: 0 .5em; align-items: start; margin-top: .45em; }
+.proto-right .proto-in-action + .proto-in-outcome { margin-top: .7em; }
+.proto-right .proto-in-glyph { display: block; width: 1.25em; height: .78em; margin-top: .52em; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: var(--proto-mark); }
+.proto-right .proto-in-glyph.proto-in-branch { color: var(--proto-branch); }
+.proto-right .proto-in-requires { display: block; margin-top: .7em; }
+/* A frame's name inside a line of words: it may wrap with the line. */
+.proto-right .proto-in .proto-button.proto-quiet { display: inline; min-height: 0; padding: 0; white-space: normal; text-align: left; line-height: inherit; }
+
+.proto-right .proto-in-ways > li { display: block; margin: 0 0 .8em; overflow-wrap: break-word; }
+.proto-right .proto-in-ways > li:last-child { margin-bottom: 0; }
+
+.proto-right .proto-in-questions > li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr); gap: 0 .75em; margin: 0 0 .9em; overflow-wrap: break-word; }
+.proto-right .proto-in-questions > li:last-child { margin-bottom: 0; }
+.proto-right .proto-in-ask {
+  display: grid; place-items: center; width: 1.45em; height: 1.45em; border-radius: 50%;
+  background: var(--proto-ink); color: var(--proto-ground); font-size: .85em; font-weight: 700; line-height: 1;
+}
+
+.proto-right .proto-in-counts > li { display: flex; align-items: center; gap: .6em; min-height: 2em; }
+.proto-right .proto-in-count { margin-left: auto; font-weight: 650; }
+
+.proto-right .proto-in-review {
+  position: sticky; bottom: 0; display: block; margin-top: auto; padding: 1.1em 1.25em 1em;
+  border-top: 1px solid var(--proto-edge); background: var(--proto-ground);
+}
+.proto-right .proto-in-field { display: block; }
+.proto-right .proto-in-review .proto-switch { white-space: normal; }   /* a narrow panel at the largest text */
+.proto-right .proto-in-comment {
+  display: block; width: 100%; margin: .7em 0 .6em; padding: .5em .65em; border: 1px solid var(--proto-edge); border-radius: 2px;
+  background: var(--proto-ground); color: var(--proto-ink); caret-color: var(--proto-mark); font: inherit; line-height: 1.45; resize: none;
+}
+.proto-right .proto-in-comment::placeholder { color: var(--proto-ink-3); opacity: 1; }
 
 
 /* ========================================================================== */
