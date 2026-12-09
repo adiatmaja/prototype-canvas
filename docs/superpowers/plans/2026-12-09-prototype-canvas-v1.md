@@ -269,7 +269,7 @@ Section 9 in full:
 
 **Files:**
 - Modify: `kit/canvas.js` section 5 only; `kit/canvas.css` sections A, B, C, G only
-- Read: `<DRAFT_KIT>/canvas.js`, `<DRAFT_KIT>/canvas.css` (the engine to port); `<DESIGN_REFERENCE>/guide/anti-ai-design.md`, `guide/ux-theory.md`, `templates/datasheet/kit/tokens.css` and `DESIGN.md`, `templates/board/kit/tokens.css` and `DESIGN.md`
+- Read: `<DRAFT_KIT>/canvas.js`, `<DRAFT_KIT>/canvas.css` (the engine to port); `<DESIGN_REFERENCE>/guide/anti-ai-design.md`, `guide/ux-theory.md`, `templates/datasheet/kit/tokens.css` and `DESIGN.md`, `templates/board/kit/tokens.css` and `DESIGN.md` (both templates were removed from design-reference on 2026-12-09, after the owner called this chrome too stiff; the restyle that replaced them is described in the spec)
 
 **Interfaces:**
 - Consumes: section 1; `behaviour` (the stub is enough to build and verify; Task 3 replaces it).
