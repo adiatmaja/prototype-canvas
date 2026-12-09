@@ -19,7 +19,8 @@ that already made one like this".
 - **What would change the pick**: wanting to edit on the canvas, review with other people at once,
   or show a real running app rather than drawn screens. Then Flowstage is the first tool to trial.
 - **Weak point of the single-document approach**: all frames share one page, so two screens that
-  need different stylesheets can clash; iframes, which the others use, isolate them.
+  need different stylesheets can clash; iframes, which the others use, isolate them. Weighed in
+  `frame-isolation.md`.
 - **Thin**: nothing was run; every verdict is read from a README. Claude Design and Google Stitch
   (hosted products) and Paper were seen only in search results and were not fetched. `erclx/frameboard`
   and `aleqsio/screenmap` were read by their one-line description only. The search covered GitHub
