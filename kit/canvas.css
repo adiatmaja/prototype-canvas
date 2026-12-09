@@ -407,7 +407,12 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 /* Three blocks, each under its heading and parted by space alone: the play paths, the screens by
    section, the legend. Everything is sized in em, so the three text sizes keep the same proportions. */
 .proto-left .proto-left-block { display: block; padding-bottom: .4em; }
-.proto-left .proto-left-block:last-child { padding-bottom: 1.4em; }
+.proto-left .proto-left-block:last-child { padding-bottom: 1.8em; }   /* clears the fade below, so the last line stays readable */
+/* The panel scrolls on below its foot: what passes there fades out, as the notes do above the review box. */
+.proto-left::after {
+  content: ""; position: sticky; bottom: 0; display: block; height: 1.6em; margin-top: -1.6em;
+  background: linear-gradient(to top, var(--proto-ground), transparent); pointer-events: none;
+}
 .proto-left .proto-left-block:first-child > .proto-heading { padding-top: 1.1em; }
 
 /* A path: the role, and under it what the role does. The caption is a sentence, so it wraps. */
