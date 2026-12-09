@@ -32,7 +32,8 @@
   const prefs = (() => {
     const KEY = 'proto-canvas:ui';
     let memory = {};
-    try { memory = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { memory = {}; }
+    try { memory = JSON.parse(localStorage.getItem(KEY)); } catch { memory = null; }
+    if (!memory || typeof memory !== 'object' || Array.isArray(memory)) memory = {};
     return {
       get: (name, fallback) => (name in memory ? memory[name] : fallback),
       set(name, value) { memory[name] = value; try { localStorage.setItem(KEY, JSON.stringify(memory)); } catch { /* kept for this visit only */ } },
@@ -50,6 +51,8 @@
     const inSection = el => !!el.closest('[' + P + 'section]');
     return all.filter(el => !inSection(el)).concat(all.filter(inSection));
   }
+
+  let outsideAtFirstCheck = null;   // taken on the first call, which runs before the canvas moves the sections
 
   function check() {
     const faults = [];
@@ -72,7 +75,6 @@
       counts.set(el.id, (counts.get(el.id) || 0) + 1);
       if (!states.has(el.id)) states.set(el.id, words(el, 'states'));
     });
-    const ownFrame = el => { const f = el.closest('[' + P + 'frame]'); return f && f.id ? f.id : null; };
     const reached = new Set();
 
     frames.forEach(el => {
@@ -90,19 +92,24 @@
     });
 
     elements.forEach(el => {
-      const frame = ownFrame(el);
-      const listed = frame ? states.get(frame) : [];
+      const frameEl = el.closest('[' + P + 'frame]');
+      const frame = frameEl && frameEl.id ? frameEl.id : null;
+      const listed = frameEl ? words(frameEl, 'states') : [];
       [['when', 'is shown'], ['off-when', 'is disabled']].forEach(([attr, verb]) => words(el, attr).forEach(state => {
         if (!listed.includes(state)) add('error', frame, describe(el) + ' ' + verb + ' in the state "' + state + '", which this frame does not list');
       }));
       [['to', null], ['option', 'option']].forEach(([attr, what]) => {
         parseDestinations(el.getAttribute(P + attr), frame).forEach(dest => {
+          if (!dest.frame && frameEl && dest.state) {   // '@state' in a frame that has no id: the missing id is reported once, above
+            if (!listed.includes(dest.state)) add('error', frame, describe(el, what) + ' opens this frame in the state "' + dest.state + '", which it does not list');
+            return;
+          }
           if (!dest.frame || !counts.has(dest.frame)) {
             add('error', frame, describe(el, what) + ' goes to "' + (dest.frame || '@' + (dest.state || '')) + '", which is not a frame');
             return;
           }
           if (dest.frame !== frame) reached.add(dest.frame);
-          if (dest.state && !states.get(dest.frame).includes(dest.state))
+          if (dest.state && !(dest.frame === frame ? listed : states.get(dest.frame)).includes(dest.state))
             add('error', frame, describe(el, what) + ' opens "' + dest.frame + '" in the state "' + dest.state + '", which that frame does not list');
         });
       });
@@ -127,11 +134,10 @@
       if (!reached.has(id)) add('warning', id, frameName(frames.find(f => f.id === id)) + ' is reached by no arrow and starts no path');
     });
 
-    [...document.body.children].forEach(el => {
-      if (el.matches('script, style, link, template, [' + P + 'paths], [' + P + 'section], [' + P + 'frame]') ||
-          el.shadowRoot || el.querySelector('[' + P + 'frame]')) return;
-      add('warning', null, describe(el) + ' is outside every frame, so it is not shown');
-    });
+    if (!outsideAtFirstCheck) outsideAtFirstCheck = [...document.body.children].filter(el =>
+      !el.matches('script, style, link, template, [' + P + 'paths], [' + P + 'section], [' + P + 'frame]') &&
+      !el.shadowRoot && !el.querySelector('[' + P + 'frame]')).map(el => describe(el));
+    outsideAtFirstCheck.forEach(what => add('warning', null, what + ' is outside every frame, so it is not shown'));
     return faults;
   }
 
@@ -144,7 +150,8 @@
     const KEY = 'proto-canvas:review:' + location.pathname;
     const listeners = [];
     let memory = {};
-    try { memory = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { memory = {}; }
+    try { memory = JSON.parse(localStorage.getItem(KEY)); } catch { memory = null; }
+    if (!memory || typeof memory !== 'object' || Array.isArray(memory)) memory = {};
     const save = () => {
       try { localStorage.setItem(KEY, JSON.stringify(memory)); } catch { /* kept for this visit only */ }
       listeners.forEach(fn => fn());
@@ -153,7 +160,7 @@
       get: id => ({ comment: '', approved: false, ...memory[id] }),
       set(id, patch) {
         const entry = { comment: '', approved: false, ...memory[id], ...patch };
-        if (entry.comment || entry.approved) memory[id] = { comment: entry.comment, approved: !!entry.approved };
+        if (entry.comment.trim() || entry.approved) memory[id] = { comment: entry.comment, approved: !!entry.approved };
         else delete memory[id];
         save();
       },
@@ -181,6 +188,7 @@
     });
     const gone = Object.keys(entries).filter(id => !named.has(id));
     if (gone.length) lines.push('Screens no longer on the board:', ...gone.map(id => line(id, entries[id])));
+    if (lines.length === 1) lines.push('No comments yet.');
     return lines.join('\n');
   }
 
