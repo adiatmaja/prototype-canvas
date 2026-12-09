@@ -15,7 +15,7 @@
 - Plain HTML, CSS, JavaScript only. No dependency, no `package.json`, no build step, no network request (no web font, no CDN, no `fetch`).
 - A board must work opened from `file://`. A page opened from a file cannot `fetch` a file beside it and cannot read `cssRules` of a linked stylesheet.
 - Every attribute a board writes starts with `data-proto-` and is in the spec's contract. Everything the kit names for itself (classes, ids) starts with `proto-`. No bare class names.
-- The kit adds nothing inside a frame except the attributes the spec lists (`data-proto-state`, `data-proto-chosen`) and `hidden` or `disabled`. Everything the kit draws is inside the shadow root.
+- The kit adds nothing inside a frame except the attributes the spec lists (`data-proto-state`, `data-proto-chosen`) and `hidden` or `disabled`. Everything the kit draws is inside the shadow root. In the page's own DOM the kit writes no `data-proto-*` attribute outside `KIT_ATTRS` (the check would report it); for its own hooks there it uses `proto-` classes.
 - English throughout: identifiers, comments, labels, documents. Nothing from any real project: no project or client name, no real screen, screenshot or data, no path into another repository. Demo content is invented.
 - Everything committed is written for public readers.
 - No test runner and no automated test. Evidence is the board opened from `file://` in a browser at 1366x768 and 2560x1440, driven, with the screenshots looked at and zero console errors.
@@ -28,7 +28,7 @@ Three locations on the build machine are given to each implementer in its brief 
 
 ## How to drive a board (every task's evidence)
 
-A scratch script (not committed) that imports `chromium` from `<PLAYWRIGHT>`, opens the board's `file:///` URL at viewport 1366x768 and again at 2560x1440, collects `console` messages of type `error` and `pageerror` events, performs the task's actions, and saves a PNG after each. The implementer reads every PNG. Pass = the task's listed observations hold and no error was collected (the faults board's own check lines, printed with `console.error`, are expected there and only there).
+A scratch script (not committed) that imports `chromium` from `<PLAYWRIGHT>`, opens the board's `file:///` URL at viewport 1366x768 and again at 2560x1440, collects `console` messages of type `error` and `pageerror` events, performs the task's actions, and saves a PNG after each. The implementer reads every PNG. A task whose code is private to the closure and not yet reachable through the interface (Tasks 2 and 3, while the canvas is a stub) drives a scratch copy of `canvas.js` with one added line that exposes what it needs on `window`; the copy is never committed. Pass = the task's listed observations hold and no error was collected (the faults board's own check lines, printed with `console.error`, are expected there and only there).
 
 ## Review Focus
 
@@ -106,6 +106,12 @@ behaviour.onChange(fn)        // fn(frameEl) after anything that can move or hid
 // Section 5 (Task 1)
 readBoard()                   // -> board, below
 startCanvas()                 // -> ui, below; null when the page holds no frame
+
+statusMark(status)            // -> an SVG element: open ring (design), ring with a tick (approved), filled disc (built)
+popover(anchorEl, contentEl)  // -> { close() }; placed in the shadow root beside the anchor, closed by Escape or a click outside
+// and, in canvas.css section B, the shared parts every region uses:
+//   .proto-button  .proto-switch  .proto-row (a list row, with [aria-current])  .proto-popover
+//   .proto-heading (a block's heading)  .proto-quiet (secondary text)
 
 // Sections 6 to 8 (Tasks 7 to 9): each fills one region and keeps it current through ui.on
 renderTopBar(ui), renderLayers(ui), renderInspector(ui)
@@ -225,6 +231,12 @@ Section 9 in full:
     window.protoCanvas = { version: VERSION, check, review: reviewText };
     check().forEach(f => console[f.level === 'error' ? 'error' : 'warn'](
       'prototype-canvas: ' + (f.frame ? f.frame + ': ' : '') + f.message));
+    const frames = [...document.querySelectorAll('[' + P + 'frame]')];
+    frames.forEach(el => {   // a size given as WIDTHxHEIGHT has no rule in the stylesheet
+      const name = el.getAttribute(P + 'frame'), size = parseSize(name);
+      if (size && !SIZES[name]) { el.style.width = size[0] + 'px'; el.style.height = size[1] + 'px'; }
+    });
+    behaviour.init(frames);
     const ui = startCanvas();
     if (!ui) return;
     renderTopBar(ui); renderLayers(ui); renderInspector(ui);
@@ -232,7 +244,15 @@ Section 9 in full:
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 ```
 
-- [ ] **Step 2: Write `kit/canvas.css`** with first line `/* prototype-canvas 0.1.0 | MIT */` and seven banner comments in the same three-line shape, lettered `A. Frames in the page` to `G. Play`, two blank lines after each, no rules yet.
+- [ ] **Step 2: Write `kit/canvas.css`** with first line `/* prototype-canvas 0.1.0 | MIT */` and seven banner comments in the same three-line shape, lettered `A. Frames in the page` to `G. Play`, two blank lines after each. Section A holds these rules and nothing else; B to G stay empty:
+
+```css
+:where([data-proto-frame]) { position: relative; margin: 24px auto; background: #fff; color: #111; }
+[data-proto-frame] { overflow: hidden; contain: layout; container-type: size; }
+[data-proto-frame="phone"] { width: 360px; height: 800px; }
+[data-proto-frame="desktop"] { width: 1366px; height: 768px; }
+[data-proto-frame] > template { display: none; }
+```
 
 - [ ] **Step 3: Write `kit/starter.html`**: first line after the doctype is the comment `<!-- prototype-canvas 0.1.0. The rules for this board: kit/README.md -->`; `<title>Starter board</title>`; `<link rel="stylesheet" href="canvas.css">` and `<script src="canvas.js" defer></script>` (paths as they are while the file sits in `kit/`, with a comment saying to correct both after copying); a `<nav data-proto-paths>` with one link `Visitor` to `#welcome`; one `<div data-proto-section="Start">` with two frames, `welcome` (`phone`, name "Welcome", a `<template data-proto-note>` and a button `data-proto-to="done"`) and `done` (`phone`, name "Done", a button `data-proto-to="welcome" data-proto-kind="back"`). Frame content carries a few inline styles only.
 
@@ -253,7 +273,7 @@ Section 9 in full:
 
 **Interfaces:**
 - Consumes: section 1; `behaviour` (the stub is enough to build and verify; Task 3 replaces it).
-- Produces: `readBoard()` and `startCanvas()` returning exactly `board` and `ui` above. `ui.top`, `ui.left`, `ui.right` exist, are laid out (top bar across, panels left and right of the viewport, both resizable with widths kept in `prefs`), and are empty.
+- Produces: `readBoard()` and `startCanvas()` returning exactly `board` and `ui` above; `statusMark`, `popover` and the six shared classes of section B, designed as one family in both themes (Tasks 7 to 9 build their regions from these and define no button, switch, list row or popover of their own). `ui.top`, `ui.left`, `ui.right` exist, are laid out (top bar across, panels left and right of the viewport, both resizable with widths kept in `prefs`), and are empty.
 
 What to port from the draft, translated to English and moved to the new contract (the draft's Indonesian section headings mark them): the camera and its zoom clamp; the placing of sections and frames; the arrow routing with its lanes; the numbered markers and hotspot outlines; selection; play mode with the phone body; pointer and keyboard input. What is new is listed in the steps.
 
@@ -261,7 +281,7 @@ What to port from the draft, translated to English and moved to the new contract
 
 - [ ] **Step 2: The shell.** Create one host element as the last child of `<body>`, attach an open shadow root, and move every `[data-proto-section]` into a world element in the page that the shadow root shows through a `<slot>`. The kit's styles reach the shadow root through a `<link rel="stylesheet">` to the same `canvas.css` (its URL taken from `document.currentScript` at load); the regions stay hidden until that link's `load`. Section B holds the theme roles on `:host` for `[data-proto-theme="light"]` and `"dark"`: ground, recessed ground, three inks, hairline, control edge, one mark (selection, arrows), one branch colour. Light values start from the `datasheet` tokens and dark from the `board` tokens; each text or mark value carries its measured ratio in a comment. System font stack only. `ui.theme()` defaults to `prefs`, else `matchMedia('(prefers-color-scheme: dark)')`.
 
-- [ ] **Step 3: Frames.** Section A: `[data-proto-frame]` is absolutely placed in the world with its parsed size, `overflow: hidden`, `contain: layout`, `container-type: size`; when the script has not run, no rule in A hides or moves anything, so the page reads top to bottom. `[data-proto-paths]` is hidden once the canvas is up. `img[data-proto-shot]` fills its frame; `[data-proto-hotspot]` is absolutely placed over it by its own inline percentages.
+- [ ] **Step 3: Frames.** Task 0's rules in section A stay as they are (they give a frame its size and make it a container even as a plain page). Add below them the rules for a running canvas, all under a `proto-on` class the script sets on `<html>`: frames absolutely placed in the world with no margin. When the script has not run, no rule in A hides or moves anything, so the page reads top to bottom. `[data-proto-paths]` is hidden once the canvas is up. `img[data-proto-shot]` fills its frame; `[data-proto-hotspot]` is absolutely placed over it by its own inline percentages.
 
 - [ ] **Step 4: Overlay.** Frame names, status marks, state switches under a frame, control numbers, hotspot outlines, question markers and arrows are drawn in the shadow root in a layer that shares the world's transform, and are recomputed on `behaviour.onChange`, on scroll inside a `[data-proto-scroll]`, and on resize. Status marks: open ring for `design`, ring with a tick for `approved`, filled disc for `built`; they keep a constant size on screen. A name wider than its frame on screen is cut with an ellipsis and shown in full while the frame is hovered or selected.
 
@@ -273,7 +293,7 @@ What to port from the draft, translated to English and moved to the new contract
 
 - [ ] **Step 8: Verify** by driving, at both sizes, `kit/starter.html` and a scratch board that links a hostile stylesheet (Review Focus 1) and has two sections, a second-row frame, three states, a control with three outcomes, a `back` control and a 40-frame variant (Review Focus 6). Observe: frames placed, names and status marks readable at the first view, arrows as in Step 5, the outcome list, play and Escape, both links, an unknown link (Review Focus 5), both themes via `ui.theme()` from the console, panels resizable, hostile rules not visible in the shell, no console error. Also drive `demo/faults.html` if it exists by then; otherwise a scratch board with a frame that has no id and a destination to nowhere: the canvas opens and nothing throws (Review Focus 2).
 
-- [ ] **Step 9: Commit** in small commits by path, for example `feat: read the board from its markup`, `feat: draw the canvas shell, frames and arrows`, `feat: add play mode and links`.
+- [ ] **Step 9: Commit** after every step, by path, so a run that is cut off can be picked up, for example `feat: read the board from its markup`, `feat: draw the canvas shell, frames and arrows`, `feat: add play mode and links`.
 
 ### Task 2: The check, the review data and the faults board
 
@@ -296,7 +316,7 @@ What to port from the draft, translated to English and moved to the new contract
 
 - [ ] **Step 3: `demo/faults.html`**: a small board, styled inline, titled "Faults: one of each", that holds exactly one instance of every error and warning in Step 1, each inside or beside a frame whose name says which fault it shows. A comment at the top says what the board is for.
 
-- [ ] **Step 4: Verify.** Drive `demo/faults.html`: `protoCanvas.check()` returns at least one entry for every fault in Step 1 (list them against the step, one by one) and nothing throws; drive `kit/starter.html`: `check()` is `[]`. In the console, `reviewStore` behaviour is exercised through a scratch page that sets two comments and one approval and prints `protoCanvas.review()`, compared with the format character by character, including a comment for an id that is not on the board.
+- [ ] **Step 4: Verify.** Drive `demo/faults.html`: `protoCanvas.check()` returns at least one entry for every fault in Step 1 (list them against the step, one by one) and nothing throws; drive `kit/starter.html`: `check()` is `[]`. `reviewStore` is exercised through a scratch page, with the scratch copy of the script described under "How to drive a board", that sets two comments and one approval and prints `protoCanvas.review()`, compared with the format character by character, including a comment for an id that is not on the board.
 
 - [ ] **Step 5: Commit**: `feat: check a board and list its faults`, `feat: keep the review and write it as text`, `feat: add the faults board`.
 
@@ -321,7 +341,7 @@ What to port from the draft, translated to English and moved to the new contract
 - [ ] **Step 4: `outcomes(el)`.** For a control with `data-proto-needs-choice`: if any chosen option in the frame has a value, the destinations of the first such option in document order; otherwise the control's own `data-proto-to`. For any other control: its own `data-proto-to`.
 - [ ] **Step 5: Scroll areas.** A `[data-proto-scroll]` scrolls by pointer drag as a finger would; a drag of more than 5 px is not a click.
 - [ ] **Step 6: `onChange`** fires after each of the above.
-- [ ] **Step 7: Verify** on a scratch board opened as a plain page (the canvas may still be the stub): through `page.evaluate` and real clicks, observe each rule in Steps 1 to 5 once, with screenshots, and no console error.
+- [ ] **Step 7: Verify** on a scratch board opened as a plain page (the canvas is still the stub, so use the scratch copy of the script described under "How to drive a board" to reach `behaviour`): through `page.evaluate` and real clicks, observe each rule in Steps 1 to 5 once, with screenshots, and no console error.
 - [ ] **Step 8: Commit**: `feat: add states, options, tabs and scrolling inside frames`.
 
 ### Task 4: The demo board
@@ -387,7 +407,7 @@ What to port from the draft, translated to English and moved to the new contract
 - Modify: `kit/canvas.js` section 6 only; `kit/canvas.css` section D only
 - Read: `<DRAFT_KIT>` (its top bar), `<DESIGN_REFERENCE>/guide/anti-ai-design.md`
 
-- [ ] **Step 1: `renderTopBar(ui)`** fills `ui.top`, left to right: the board's title; Canvas and Play (Play starts the first path; shows the role while playing); switches for arrows and markers; text size (three steps); the theme switch (a button that names the theme it switches to); the zoom value with a "Fit" button; the check badge; "Copy review" with the count of frames that hold a review, and "Clear review". Colours come only from the theme roles in section B. Every control is a real `<button>` or `<input>`, reachable by Tab, with a visible focus ring and an accessible name.
+- [ ] **Step 1: `renderTopBar(ui)`** fills `ui.top`, left to right: the board's title; Canvas and Play (Play starts the first path; shows the role while playing); switches for arrows and markers; text size (three steps); the theme switch (a button that names the theme it switches to); the zoom value with a "Fit" button; the check badge; "Copy review" with the count of frames that hold a review, and "Clear review". Colours come only from the theme roles, and every button, switch and popover is one of the shared parts of section B. Every control is a real `<button>` or `<input>`, reachable by Tab, with a visible focus ring and an accessible name.
 - [ ] **Step 2: The check badge** shows the number of errors (and of warnings, apart) from `protoCanvas.check()`; with none it reads "No faults". Clicking it opens a list in the shadow root; clicking a line calls `ui.focus(frame)` when the fault has a frame.
 - [ ] **Step 3: "Copy review"** writes `reviewText()` with `navigator.clipboard.writeText`; when that is missing or rejects, it shows the text in a selected read-only text box with the line "Press Control+C to copy" (Review Focus 4). "Clear review" asks once before clearing.
 - [ ] **Step 4: Verify** at both sizes on `demo/index.html` and `demo/faults.html`, in both themes, with the hostile stylesheet from Review Focus 1 linked into a scratch copy: every control used once, the badge counts match `check()`, the copied text equals `protoCanvas.review()`, Tab reaches everything, no console error beyond the faults board's own check lines.
@@ -404,7 +424,7 @@ What to port from the draft, translated to English and moved to the new contract
 - Modify: `kit/canvas.js` section 7 only; `kit/canvas.css` section E only
 - Read: `<DRAFT_KIT>` (its layers panel and play-path list), `<DESIGN_REFERENCE>/guide/anti-ai-design.md`
 
-- [ ] **Step 1: `renderLayers(ui)`** fills `ui.left`: the play paths first (role, caption, a button that calls `ui.play(start, role)`); then each section with its frames in order, each row a button with the frame's status mark and name that calls `ui.focus(id)`, the selected one marked with `aria-current`; then a legend naming the three status marks and the three arrow kinds. It follows `ui.on('select')` and `ui.on('mode')`.
+- [ ] **Step 1: `renderLayers(ui)`** fills `ui.left`: the play paths first (role, caption, a button that calls `ui.play(start, role)`); then each section with its frames in order, each row a `.proto-row` button with `statusMark(status)` and the frame's name that calls `ui.focus(id)`, the selected one marked with `aria-current`; then a legend naming the three status marks and the three arrow kinds. It follows `ui.on('select')` and `ui.on('mode')`.
 - [ ] **Step 2: Verify** at both sizes on `demo/index.html`, in both themes: clicking a row brings the frame into view and marks the row; selecting a frame on the canvas marks its row and scrolls it into view in the panel; a path button starts play on its frame; the panel at its narrowest still shows names cut with an ellipsis, never wrapped over the mark; no console error.
 - [ ] **Step 3: Commit**: `feat: add the left panel with sections, frames and paths`.
 
@@ -419,7 +439,7 @@ What to port from the draft, translated to English and moved to the new contract
 - Modify: `kit/canvas.js` section 8 only; `kit/canvas.css` section F only
 - Read: `<DRAFT_KIT>` (its inspector), `<DESIGN_REFERENCE>/guide/anti-ai-design.md`
 
-- [ ] **Step 1: `renderInspector(ui)`** fills `ui.right`. With nothing selected: the board's title, counts of frames by status, and three lines on how to move around. With a frame selected, in this order: name; section, size and status in words; the note (its HTML); the states as a row of buttons calling `ui.setState`; the numbered controls, each with its label, its action, each outcome as a button that calls `ui.focus` (or the words "stays on this screen"), and its `requires` text; "Leads here", from `board.incoming(id)`; open questions; then the review box: a labelled `<textarea>` "Comment for the agent" and a checkbox "Approve this screen", both read from and written to `reviewStore` as the viewer types. Hovering or focusing a control's line calls `ui.highlight(id, number)`; leaving it calls `ui.highlight(null)`.
+- [ ] **Step 1: `renderInspector(ui)`** fills `ui.right`, built from the shared parts of section B. With nothing selected: the board's title, counts of frames by status, and three lines on how to move around. With a frame selected, in this order: name; section, size and status in words; the note (its HTML); the states as a row of buttons calling `ui.setState`; the numbered controls, each with its label, its action, each outcome as a button that calls `ui.focus` (or the words "stays on this screen"), and its `requires` text; "Leads here", from `board.incoming(id)`; open questions; then the review box: a labelled `<textarea>` "Comment for the agent" and a checkbox "Approve this screen", both read from and written to `reviewStore` as the viewer types. Hovering or focusing a control's line calls `ui.highlight(id, number)`; leaving it calls `ui.highlight(null)`.
 - [ ] **Step 2: Verify** at both sizes on `demo/index.html`, in both themes: each block shows for a frame that has it and is absent, not empty, for one that has not; a state button changes the frame; an outcome button moves the view; typing a comment and ticking approval survive a reload and appear in `protoCanvas.review()`; no console error.
 - [ ] **Step 3: Commit**: `feat: add the inspector with notes, controls and the review box`.
 
