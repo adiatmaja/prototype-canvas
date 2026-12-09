@@ -1168,7 +1168,172 @@
   // ==========================================================================
   // 6. Top bar
   // ==========================================================================
-  function renderTopBar(ui) {}
+  // Everything the bar shows is read back from ui and the review store, never kept here: Escape, a
+  // link or a panel can change the mode, the zoom or the review behind the bar.
+  function renderTopBar(ui) {
+    const board = ui.board;
+    const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+    const button = (text, className) => {
+      const b = make('button', 'proto-button' + (className ? ' ' + className : ''), text);
+      b.type = 'button';
+      return b;
+    };
+    const part = (...children) => { const el = make('div', 'proto-top-part'); el.append(...children); return el; };
+    const set = (label, ...buttons) => {
+      const el = make('div', 'proto-top-set');
+      el.setAttribute('role', 'group');
+      el.setAttribute('aria-label', label);
+      el.append(...buttons);
+      return el;
+    };
+
+    // ---------- The board's name, Canvas and Play ----------
+    const title = make('h1', 'proto-top-title', board.title || 'Untitled board');
+    title.title = title.textContent;
+    const canvasButton = button('Canvas'), playButton = button('Play');
+    canvasButton.title = 'Every screen and its arrows (Escape)';
+    // A path that points at no frame cannot be played; the check reports it.
+    const firstPath = board.paths.find(p => board.frames[p.start]) || {};
+    playButton.title = firstPath.role ? 'One screen at a time, as ' + firstPath.role : 'One screen at a time';
+    canvasButton.addEventListener('click', () => ui.stop());
+    playButton.addEventListener('click', () => { if (ui.mode() !== 'play') ui.play(firstPath.start, firstPath.role); });
+    const role = make('span', 'proto-top-role');
+    role.setAttribute('role', 'status');
+
+    // ---------- What the canvas shows ----------
+    const toggle = (text, name, hint) => {
+      const label = make('label', 'proto-switch'), input = make('input');
+      input.type = 'checkbox';
+      input.setAttribute('role', 'switch');
+      input.addEventListener('change', () => ui[name](input.checked));
+      label.title = hint;
+      label.append(input, text);
+      return { label, input };
+    };
+    const arrows = toggle('Arrows', 'arrows', 'The arrows between screens');
+    const markers = toggle('Markers', 'markers', 'The numbers and question marks on the screens');
+
+    const sizeButtons = ['Small', 'Medium', 'Large'].map((name, i) => {
+      const b = button('');
+      b.appendChild(make('span', null, 'A'));
+      b.setAttribute('aria-label', name + ' text in the side panels');
+      b.title = name + ' text in the side panels';
+      b.addEventListener('click', () => { ui.textSize(i); sync(); });
+      return b;
+    });
+    const sizeSet = set('Text size of the side panels', ...sizeButtons);
+    sizeSet.classList.add('proto-top-sizes');
+
+    const themeButton = button('', 'proto-top-theme');
+    themeButton.addEventListener('click', () => ui.theme(ui.theme() === 'dark' ? 'light' : 'dark'));
+
+    const zoom = make('span', 'proto-top-zoom');
+    zoom.title = 'Zoom: Control and scroll, or + and -';
+    const fitButton = button('Fit');
+    fitButton.title = 'Fit to the window (Shift+1)';
+    fitButton.addEventListener('click', () => ui.fit());
+
+    function sync() {
+      const playing = ui.mode() === 'play', dark = ui.theme() === 'dark';
+      canvasButton.setAttribute('aria-pressed', String(!playing));
+      playButton.setAttribute('aria-pressed', String(playing));
+      role.textContent = playing && ui.role() ? 'Playing as ' + ui.role() : '';
+      role.title = role.textContent;
+      arrows.input.checked = ui.arrows();
+      arrows.input.disabled = playing;   // play draws no arrows
+      markers.input.checked = ui.markers();
+      sizeButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(ui.textSize() === i)));
+      themeButton.textContent = dark ? 'Light theme' : 'Dark theme';
+      themeButton.title = 'Switch to the ' + (dark ? 'light' : 'dark') + ' theme';
+      zoom.textContent = Math.round(ui.zoom() * 100) + '%';
+    }
+    ['mode', 'zoom', 'theme'].forEach(type => ui.on(type, sync));
+
+    // ---------- The check ----------
+    const faults = check();
+    const errors = faults.filter(f => f.level === 'error').length, warnings = faults.length - errors;
+    const badge = button(faults.length
+      ? [errors && count(errors, 'error'), warnings && count(warnings, 'warning')].filter(Boolean).join(', ') : 'No faults');
+    if (errors) badge.prepend(make('span', 'proto-top-alert'));
+    badge.title = 'What the board\'s check of itself found';
+    badge.setAttribute('aria-haspopup', 'true');
+    badge.addEventListener('click', () => {
+      const box = make('div', 'proto-top-faults');
+      box.appendChild(make('div', 'proto-heading', faults.length ? 'Faults on this board' : 'No faults'));
+      if (!faults.length) box.appendChild(make('p', 'proto-top-text', 'Every destination, state and play path on this board names something that is there.'));
+      faults.forEach(f => {
+        const known = !!(f.frame && board.frames[f.frame]);
+        const line = make(known ? 'button' : 'div', (known ? 'proto-row ' : '') + 'proto-top-fault');
+        const words = make('span', 'proto-top-words', f.message);
+        if (f.frame) words.appendChild(make('span', 'proto-top-where' + (known ? ' proto-top-go' : ''), known ? 'Go to ' + f.frame : f.frame));
+        line.append(make('span', 'proto-top-level' + (f.level === 'error' ? ' proto-top-error' : ''), f.level === 'error' ? 'Error' : 'Warning'), words);
+        if (known) {
+          line.type = 'button';
+          line.addEventListener('click', () => { open.close(); ui.focus(f.frame); });
+        }
+        box.appendChild(line);
+      });
+      const open = popover(badge, box);
+    });
+
+    // ---------- The review ----------
+    const copyButton = button(''), copyWords = make('span', null, 'Copy review'), copyCount = make('span', 'proto-top-count');
+    copyWords.setAttribute('aria-live', 'polite');
+    copyButton.append(copyWords, copyCount);
+    copyButton.title = 'Copy every comment and approval as text, to hand back to whoever builds the board';
+    const clearButton = button('Clear review');
+    const reviewed = () => Object.keys(reviewStore.all()).length;
+    function syncReview() {
+      const n = reviewed();
+      copyCount.textContent = '(' + n + ')';
+      copyCount.title = count(n, 'screen') + ' with a comment or an approval';
+      clearButton.disabled = !n;
+    }
+    reviewStore.onChange(syncReview);
+
+    let copied = 0;
+    copyButton.addEventListener('click', () => {
+      const text = reviewText();
+      // One chain for a missing clipboard, one that throws and one that refuses (a page opened from a file).
+      Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => {
+        copyButton.style.minWidth = copyButton.getBoundingClientRect().width + 'px';   // the button keeps its width while it answers
+        copyWords.textContent = 'Copied';
+        copyCount.hidden = true;
+        clearTimeout(copied);
+        copied = setTimeout(() => { copyWords.textContent = 'Copy review'; copyCount.hidden = false; }, 1600);
+      }, () => {
+        const box = make('div', 'proto-top-copy');
+        const area = make('textarea', 'proto-top-area');
+        area.readOnly = true;
+        area.value = text;
+        area.rows = clamp(text.split('\n').length, 3, 12);
+        area.setAttribute('aria-label', 'The review as text');
+        box.append(make('div', 'proto-heading', 'Press Control+C to copy'),
+          make('p', 'proto-top-text', 'The browser did not let this page write to the clipboard. The review is selected below.'), area);
+        popover(copyButton, box);
+        if (area.isConnected) area.select();
+      });
+    });
+
+    clearButton.addEventListener('click', () => {
+      const box = make('div', 'proto-top-ask'), actions = make('div', 'proto-top-actions');
+      const keep = button('Keep the review'), go = button('Clear the review');
+      box.append(make('div', 'proto-heading', 'Clear the review of ' + count(reviewed(), 'screen') + '?'),
+        make('p', 'proto-top-text', 'Every comment and approval typed on this board is removed. This cannot be undone.'), actions);
+      actions.append(keep, go);
+      const open = popover(clearButton, box);
+      keep.addEventListener('click', () => open.close());
+      go.addEventListener('click', () => { reviewStore.clear(); open.close(); copyButton.focus(); });
+    });
+
+    const main = make('div', 'proto-top-main'), tools = make('div', 'proto-top-tools');
+    main.append(title, set('Mode', canvasButton, playButton), role);
+    tools.append(part(arrows.label, markers.label), part(make('span', 'proto-top-label', 'Text'), sizeSet), themeButton,
+      part(zoom, fitButton), badge, part(copyButton, clearButton));
+    ui.top.append(main, tools);
+    sync();
+    syncReview();
+  }
 
 
   // ==========================================================================

@@ -266,6 +266,51 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 /* ========================================================================== */
 /* D. Top bar */
 /* ========================================================================== */
+/* Two halves. The left one (name, Canvas and Play, the role being played) takes the room that is
+   left, so a long name is cut and the role appears without moving a control. The right one keeps
+   its own width; in a window too narrow for both it moves to a second line whole. */
+.proto-top { flex-wrap: wrap; row-gap: 8px; padding-block: 8px; }
+.proto-top-main { flex: 1 1 20em; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.proto-top-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; max-width: 100%; }
+.proto-top-part { display: flex; align-items: center; gap: 8px; }
+.proto-top-part > .proto-switch + .proto-switch { margin-left: 6px; }
+.proto-top-title {
+  flex: 0 1 auto; display: block; min-width: 4em; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 14px; font-weight: 650; line-height: 1.3;
+}
+.proto-top-role { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--proto-ink-2); }
+.proto-top-label { color: var(--proto-ink-2); }
+
+/* Buttons that are one choice stand joined. */
+.proto-top-set { flex: none; display: inline-flex; }
+.proto-top-set > .proto-button + .proto-button { margin-left: -1px; }
+.proto-top-set > .proto-button[aria-pressed="true"], .proto-top-set > .proto-button:focus-visible { position: relative; z-index: 1; }
+/* Text size: the letter grows, the button does not. */
+.proto-top-sizes > .proto-button { width: 2.15em; padding: 0; }
+.proto-top-sizes > :nth-child(1) > span { font-size: 11px; }
+.proto-top-sizes > :nth-child(3) > span { font-size: 16px; }
+
+/* A value that changes sits in a slot wide enough for its longest form, so nothing beside it moves. */
+.proto-top-theme { min-width: 7.7em; }
+.proto-top-zoom { min-width: 3.1em; color: var(--proto-ink-2); text-align: right; }
+.proto-top-count { min-width: 1.9em; font-weight: 400; text-align: left; }
+.proto-top-alert { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--proto-branch); }
+
+/* What the bar opens. A popover stands outside the bar, so each part carries its own class. */
+.proto-top-faults { padding-bottom: .4em; }
+.proto-top-fault { display: flex; align-items: baseline; gap: .9em; padding: .5em 1.25em; line-height: 1.4; }
+.proto-top-level { flex: none; width: 4.4em; color: var(--proto-ink-2); font-weight: 600; }
+.proto-top-error { color: var(--proto-branch); }
+.proto-top-words { min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
+.proto-top-where { display: block; color: var(--proto-ink-3); }
+.proto-top-go { color: var(--proto-mark); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+.proto-top-text { display: block; margin: 0; padding: .3em 1.25em 1.3em; color: var(--proto-ink-2); }
+.proto-top-copy, .proto-top-ask { width: 27em; max-width: 100%; }
+.proto-top-area {
+  display: block; width: calc(100% - 2.5em); margin: 0 1.25em .9em; padding: .6em .75em; border: 1px solid var(--proto-edge); border-radius: 2px;
+  background: var(--proto-ground-2); color: var(--proto-ink); font: inherit; line-height: 1.45; white-space: pre; resize: vertical;
+}
+.proto-top-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 1.25em .9em; }
 
 
 /* ========================================================================== */
