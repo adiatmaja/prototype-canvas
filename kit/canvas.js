@@ -206,13 +206,19 @@
   function asFile(read) {
     if (reading) return read();
     const shown = new Map([...previews.keys()].map(el => [el, [...el.childNodes]]));
+    const scrolls = [...previews.keys()].flatMap(scrollsIn);
     reading = true;
     previews.forEach((own, el) => el.replaceChildren(...own));
     try { return read(); } finally {
       shown.forEach((nodes, el) => el.replaceChildren(...nodes));
+      putScrolls(scrolls);
       reading = false;
     }
   }
+  // Taking nodes out of the page and putting them back resets how far a list among them was
+  // scrolled, so whoever does it notes the offsets first and sets them again after.
+  const scrollsIn = el => [el, ...el.querySelectorAll('*')].filter(n => n.scrollTop || n.scrollLeft).map(n => [n, n.scrollTop, n.scrollLeft]);
+  const putScrolls = list => list.forEach(([n, top, left]) => { n.scrollTop = top; n.scrollLeft = left; });
   function quoteOf(el) {
     const text = collapse(el.getAttribute(P + 'label') || fileText(el));
     return text.length > 40 ? text.slice(0, 39) + '…' : text;
@@ -690,7 +696,7 @@
         fromOptions.forEach(o => o.outcomes.forEach(d => lines.push('Given "' + o.words + '" is chosen, when pressed, then ' + target(d, id) + '.')));
         own.forEach((d, i) => lines.push((i ? 'Or, when pressed' : fromOptions.length ? 'Otherwise, when pressed' : 'When pressed') + ', then ' + target(d, id)
           + (i || d.frame === id ? '' : d.kind === 'back' ? ' (a way back)' : d.kind === 'branch' ? ' (a branch off the main line)' : '') + '.'));
-        if (own.length > 1) lines.push('The markup does not say what decides between these outcomes; the note above may.');
+        if (own.length > 1) lines.push('The markup does not say what decides between these outcomes' + (noteText ? '; the note above may.' : '.'));
         if (!own.length) lines.push(fromOptions.length ? 'Otherwise it leads to no other screen on the board.' : 'It leads to no other screen on the board.');
         out.push('- `' + c.el.localName + '`' + (collapse(c.label) ? ' "' + collapse(c.label) + '"' : '') + (c.number ? ' (number ' + c.number + ' on the board)' : '')
           + (collapse(c.action) ? ': ' + collapse(c.action) : ''), ...lines.map(l => '  - ' + l));
@@ -1254,19 +1260,21 @@
     }
     // Only what differs is touched, so a draw leaves the screens' nodes, focus and scrolling alone.
     function showPreviews() {
-      const want = wantedPreviews(), back = new Set();
+      const want = wantedPreviews(), back = new Set(), scrolls = [];
       [...previews.keys()].forEach(el => {
         if (want.has(el)) return;
         back.add(el);
+        scrolls.push(...scrollsIn(el));
         el.replaceChildren(...previews.get(el));
         previews.delete(el);
       });
       want.forEach((show, el) => {
         if (!previews.has(el)) previews.set(el, [...el.childNodes]);
         if (typeof show === 'string') { if (el.textContent !== show) el.replaceChildren(document.createTextNode(show)); }
-        else if (show.length !== el.childNodes.length || show.some((n, i) => n !== el.childNodes[i])) { el.replaceChildren(...show); back.add(el); }
+        else if (show.length !== el.childNodes.length || show.some((n, i) => n !== el.childNodes[i])) { scrolls.push(...scrollsIn(el)); el.replaceChildren(...show); back.add(el); }
       });
       new Set([...back].map(el => el.closest(sel('frame')))).forEach(frameEl => { if (frameEl) behaviour.sync(frameEl); });
+      putScrolls(scrolls);
     }
     function draw() {
       queued = false;

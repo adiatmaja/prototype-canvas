@@ -128,8 +128,8 @@ README on 2026-12-09, and the full notes are in [`docs/research/similar-tools.md
 - **Reviewed in Chromium and WebKit**, the engines of Chrome, Edge and Safari. Firefox has not
   been tried.
 - **The review lives in the browser** until it is copied.
-- **The canvas never changes the file.** A new text you type is only shown in place; every change
-  to the board is made by the agent, in the file.
+- **The canvas never changes the file.** A new text, a removed element or a moved one is only
+  shown in place; every change to the board is made by the agent, in the file.
 
 ## Licence
 
