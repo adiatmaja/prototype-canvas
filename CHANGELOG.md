@@ -3,6 +3,23 @@
 Versions follow [Semantic Versioning](https://semver.org/). The public interface is the attribute
 contract in [`kit/README.md`](kit/README.md); every change to it gets a line here.
 
+## 0.3.0 (2026-12-10)
+
+- The owner can comment on one element of a screen: "Comment on an element" in the inspector picks
+  it (pointer or arrow keys; a pick never fires the screen's own behaviour), and an element that
+  holds only text can also be given the text it should read. The screen itself is never edited.
+- The review text lists these under their screen's line: `` - <tag> "<quote>" at `<selector>` ``,
+  then `: <comment>`, and `    new text: <wording>` on its own line. The selector is a CSS selector
+  rooted at the frame that matches that one element; the quote confirms it. A screen with element
+  lines only reads `change`. The first line and the screen lines are unchanged.
+- The rules in `kit/README.md` tell the agent to act on an element line for that element alone, to
+  set its text to exactly the `new text:` wording, and to change nothing and say so when the
+  selector or the quote does not find it.
+- Stored review entries gain a `pins` field (`selector`, `tag`, `quote`, `comment`, `wording`).
+  Entries stored by 0.1 and 0.2 keep working. Element comments are held back with the rest of the
+  entry when the screen changes.
+- The attribute names, `window.protoCanvas` and the shape of a fault are unchanged.
+
 ## 0.2.0 (2026-12-10)
 
 - The check reports three more warnings: a frame with no control that leads to another screen, a

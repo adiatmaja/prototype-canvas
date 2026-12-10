@@ -1,4 +1,4 @@
-<!-- prototype-canvas 0.2.0 -->
+<!-- prototype-canvas 0.3.0 -->
 # prototype-canvas: the rules for a board
 
 You are a coding agent asked to write or change a prototype board. This folder is everything you
@@ -222,7 +222,7 @@ A line may read `approved. <comment>`: set the status and also act on the commen
 
 An indented line under a screen's line is about one element of that screen, and only that element:
 
-- It reads `<tag> "<quote>" at `<selector>``, then `: <comment>` when the owner wrote one. The
+- It reads `` <tag> "<quote>" at `<selector>` ``, then `: <comment>` when the owner wrote one. The
   quote is the element's `data-proto-label` or its text, cut at 40 characters with `…`; an element
   with no text has no quote (`input at ...`).
 - Find the element with the selector, in the board's document: it matches that one element. Then
