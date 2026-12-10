@@ -2006,6 +2006,7 @@
       const f = F[live.id], selector = selectorFor(el, f.el);
       if (!selector) {   // only on a board whose ids repeat, which the check reports
         live.pickNote.textContent = 'That element cannot be told apart from another one on the board (an id is used twice), so it cannot take a comment.';
+        live.pickNote.hidden = false;   // the pick that just ended hid the note
         live.pickButton.focus();
         return;
       }
@@ -2079,8 +2080,8 @@
         };
         area('Comment', 'proto-in-pin-comment', p.comment, 'What should change here?', v => { p.comment = v; });
         // The new wording of an element that holds only text, starting from its text; the same
-        // words as the element's own are no new text.
-        if (text || collapse(p.wording)) area('New text', 'proto-in-pin-wording', collapse(p.wording) ? p.wording : text, '',
+        // words as the element's own are no new text. Held back, only a wording the owner wrote is shown.
+        if (text || collapse(p.wording)) area('New text', 'proto-in-pin-wording', collapse(p.wording) || old ? p.wording : text, '',
           v => { p.wording = text && collapse(v) === text ? '' : v; });
         const on = () => ui.highlightPin(id, live.pins.indexOf(p)), off = () => ui.highlightPin(null);
         li.addEventListener('mouseenter', on);
