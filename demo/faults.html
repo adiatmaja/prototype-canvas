@@ -2,8 +2,9 @@
 <!--
   Faults: one of each. This board is broken on purpose. It holds exactly one instance of every
   error and warning the kit's check reports, each in or beside a frame whose name says which fault
-  it shows. The one exception is "the board has no play path": this board has a path, which points
-  nowhere. Opened, the check badge and `protoCanvas.check()` must list every fault here; the demo
+  it shows. The one exception is "the board has no play path": this board has two paths, one that
+  points nowhere and one that starts on the hub. Every faulty frame has a way back to the hub, so
+  no frame is reported as a dead end except the one that shows it. Opened, the check badge and `protoCanvas.check()` must list every fault here; the demo
   board must list none. Do not copy this board: copy kit/starter.html.
 -->
 <html lang="en">
@@ -26,6 +27,7 @@
 <!-- Error: a play path whose target is not a frame. -->
 <nav data-proto-paths>
   <a href="#no-such-frame" title="Starts on a frame that does not exist">Visitor</a>
+  <a href="#f-hub" title="Starts on the hub, so the walk along the arrows has a start">Tester</a>
 </nav>
 
 <!-- Warning: content outside every frame (it is not shown). -->
@@ -52,11 +54,13 @@
       <button data-proto-to="f-status">Status</button>
       <button data-proto-to="f-kind">Kind</button>
       <button data-proto-to="f-size">Size</button>
+      <button data-proto-to="f-dead-end">Dead end</button>
+      <button data-proto-to="f-question">Question</button>
     </div>
   </section>
 
   <section id="f-to-frame" data-proto-frame="phone" data-proto-name="Button goes to a missing frame">
-    <div><button data-proto-to="m-brwse">Sign in</button></div>
+    <div><button data-proto-to="m-brwse">Sign in</button> <button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button></div>
   </section>
 
   <section id="f-to-state" data-proto-frame="phone" data-proto-name="Button opens a state its target lacks">
@@ -66,6 +70,7 @@
   <section id="f-option-frame" data-proto-frame="phone" data-proto-name="Option goes to a missing frame">
     <div>
       <button data-proto-option="ghost-frame">Ghost option</button>
+      <button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button>
     </div>
   </section>
 
@@ -89,11 +94,11 @@
 
   <!-- Error: a frame with no data-proto-name. -->
   <section id="f-noname" data-proto-frame="phone">
-    <div><h1>Frame with no name</h1></div>
+    <div><h1>Frame with no name</h1><button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button></div>
   </section>
 
   <section id="f-when" data-proto-frame="phone" data-proto-name="When names a missing state" data-proto-states="empty">
-    <div><p data-proto-when="gone">Shown in a state the frame does not list.</p></div>
+    <div><p data-proto-when="gone">Shown in a state the frame does not list.</p><button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button></div>
   </section>
 
   <section id="f-off-when" data-proto-frame="phone" data-proto-name="Off-when names a missing state" data-proto-states="empty">
@@ -105,7 +110,7 @@
   </section>
 
   <section id="f-below" data-proto-frame="phone" data-proto-name="Below names a missing frame" data-proto-below="no-frame-above">
-    <div><p>Meant to sit under a frame that does not exist.</p></div>
+    <div><p>Meant to sit under a frame that does not exist.</p><button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button></div>
   </section>
 
   <section id="f-attr" data-proto-frame="phone" data-proto-name="Attribute not in the contract">
@@ -113,7 +118,7 @@
   </section>
 
   <section id="f-status" data-proto-frame="phone" data-proto-name="Status not in the contract" data-proto-status="done">
-    <div><p>The status "done" is not in the contract.</p></div>
+    <div><p>The status "done" is not in the contract.</p><button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button></div>
   </section>
 
   <section id="f-kind" data-proto-frame="phone" data-proto-name="Kind not in the contract">
@@ -121,18 +126,40 @@
   </section>
 
   <section id="f-size" data-proto-frame="tablet" data-proto-name="Size not in the contract" style="width: 600px; height: 800px;">
-    <div><p>The size "tablet" is not in the contract.</p></div>
+    <div><p>The size "tablet" is not in the contract.</p><button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button></div>
   </section>
 
   <section id="f-unreached" data-proto-frame="phone" data-proto-name="Reached by nothing">
-    <div><p>No arrow comes here and no path starts here.</p></div>
+    <div>
+      <p>No arrow comes here and no path starts here.</p>
+      <button data-proto-to="f-island">Island</button>
+      <button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button>
+    </div>
+  </section>
+
+  <section id="f-island" data-proto-frame="phone" data-proto-name="Reached only from an unreached frame">
+    <div>
+      <p>An arrow comes here, but only from a frame no path reaches, so no path can get here.</p>
+      <button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button>
+    </div>
+  </section>
+
+  <section id="f-dead-end" data-proto-frame="phone" data-proto-name="No control leads to another screen" data-proto-states="open">
+    <div><p>The only button changes this frame's own state.</p><button data-proto-to="@open">Open</button></div>
+  </section>
+
+  <section id="f-question" data-proto-frame="phone" data-proto-name="Approved with an open question" data-proto-status="approved">
+    <div>
+      <p data-proto-question="Is this settled?">An approved screen that still asks something.</p>
+      <button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button>
+    </div>
   </section>
 
 </div>
 
 <!-- Error: a frame outside every section. -->
 <section id="f-outside" data-proto-frame="phone" data-proto-name="Outside every section">
-  <div><p>This frame sits outside every section.</p></div>
+  <div><p>This frame sits outside every section.</p><button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button></div>
 </section>
 
 </body>

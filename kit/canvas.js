@@ -76,6 +76,7 @@
       if (!states.has(el.id)) states.set(el.id, words(el, 'states'));
     });
     const reached = new Set();
+    const exits = new Map();   // frame id -> the other existing frames its controls lead to
 
     frames.forEach(el => {
       const id = el.id || null;
@@ -108,7 +109,10 @@
             add('error', frame, describe(el, what) + ' goes to "' + (dest.frame || '@' + (dest.state || '')) + '", which is not a frame');
             return;
           }
-          if (dest.frame !== frame) reached.add(dest.frame);
+          if (dest.frame !== frame) {
+            reached.add(dest.frame);
+            if (frame) exits.set(frame, (exits.get(frame) || new Set()).add(dest.frame));
+          }
           if (dest.state && !(dest.frame === frame ? listed : states.get(dest.frame)).includes(dest.state))
             add('error', frame, describe(el, what) + ' opens "' + dest.frame + '" in the state "' + dest.state + '", which that frame does not list');
         });
@@ -130,14 +134,24 @@
 
     const links = elements.filter(el => el.matches('[' + P + 'paths] a'));
     if (!links.length) add('error', null, 'the board has no play path: add <a href="#frame-id">Role</a> inside <nav data-proto-paths>');
+    const walked = new Set();   // every frame a path can get to, following the arrows from its start
     links.forEach(a => {
       const start = (a.getAttribute('href') || '').replace(/^#/, '');
-      if (counts.has(start)) reached.add(start);
+      if (counts.has(start)) { reached.add(start); walked.add(start); }
       else add('error', null, 'path "' + short(a.textContent) + '" starts on "' + start + '", which is not a frame');
     });
+    const hasStart = walked.size > 0;   // with no valid start the missing path is the error; every frame would be an island
+    walked.forEach(id => (exits.get(id) || []).forEach(next => walked.add(next)));   // a Set visits what is added while it is walked
 
     counts.forEach((n, id) => {
-      if (!reached.has(id)) add('warning', id, frameName(frames.find(f => f.id === id)) + ' is reached by no arrow and starts no path');
+      const el = frames.find(f => f.id === id);
+      if (!reached.has(id)) add('warning', id, frameName(el) + ' is reached by no arrow and starts no path');
+      else if (hasStart && !walked.has(id)) add('warning', id, frameName(el) + ' cannot be reached from the start of any path');
+      if (!exits.has(id)) add('warning', id, frameName(el) + ' has no control that leads to another screen');
+      const status = el.getAttribute(P + 'status');
+      if ((status === 'approved' || status === 'built') &&
+          [el, ...el.querySelectorAll('[' + P + 'question]')].some(q => (q.getAttribute(P + 'question') || '').trim()))
+        add('warning', id, frameName(el) + ' is ' + status + ' but still has an open question');
     });
 
     if (!outsideAtFirstCheck) outsideAtFirstCheck = [...document.body.children].filter(el =>
