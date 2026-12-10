@@ -586,6 +586,7 @@
     const listeners = {};
     const emit = (type, value) => (listeners[type] || []).forEach(fn => fn(value));
     let mode = 'canvas', selected = null, current = null, role = null, hovered = null, lit = null, ready = false;
+    let picking = null, draft = null, litPin = null;   // a pick under way; the inspector's pins of one screen; the pin pointed at there
     let cam = { x: 0, y: 0, k: 1 }, shownZoom = 0;
 
     // ---------- Theme, text size, switches, panel widths ----------
@@ -986,10 +987,20 @@
         const r = rectIn(id, q.el);
         if (r && inView(r, windowOf(id, q.el))) mark('proto-ask', { x: r.x + r.w, y: r.y }, '?');
       });
+      // A comment on one element: a numbered pin on the element's top left corner, while the
+      // element is shown and is still the one the pin names.
+      (draft && draft.id === id ? draft.pins : reviewStore.get(id).pins).forEach((p, i) => {
+        const el = pinTarget(p, F[id].el), r = el && rectIn(id, el);
+        if (!r || !inView(r, windowOf(id, el))) return;
+        const isLit = !!litPin && litPin.id === id && litPin.index === i;
+        if (isLit) mark('proto-spot proto-lit', r);
+        mark('proto-pin' + (isLit ? ' proto-lit' : ''), { x: r.x, y: r.y }, i + 1);
+      });
     }
     function draw() {
       queued = false;
       if (!ready) return;
+      if (picking) showTarget(picking.el);   // a state change or a scroll moves or hides it
       marks.textContent = '';
       if (mode === 'play') { arrows.innerHTML = ''; drawMarks(current); return; }
       ids.forEach(drawMarks);
@@ -1060,6 +1071,7 @@
     function select(id) {
       id = id && F[id] ? id : null;
       if (selected === id) return;
+      if (picking) unpick();
       selected = id;
       ids.forEach(f => { parts[f].box.classList.toggle('proto-selected', f === id); parts[f].name.classList.toggle('proto-selected', f === id); });
       writeHash();
@@ -1092,6 +1104,7 @@
       if (!ready) return;
       if (!F[id]) id = (board.paths.find(p => F[p.start]) || {}).start || ids[0];
       const path = board.paths.find(p => p.start === id && (!as || p.role === as));
+      unpick();
       role = as || (path ? path.role : null);
       mode = 'play';
       root.classList.add('proto-play');
@@ -1102,6 +1115,7 @@
     function stop() {
       if (mode !== 'play') return;
       if (openPopover) openPopover.close();
+      unpick();
       mode = 'canvas';
       role = null;
       current = null;
@@ -1169,8 +1183,11 @@
       const t = e.target;
       if (t.closest('.proto-states, .proto-pill')) return;
       const onScreen = t.closest(sel('frame'));
-      if (!(e.button === 1 || space || (e.button === 0 && !onScreen))) return;
-      drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, pick: e.button === 0 && !space && mode === 'canvas' ? frameAt(t) : undefined };
+      // While picking, a press lands on the catcher: it picks when it does not move, and pans when it does.
+      const press = !!picking && e.button === 0 && !space;
+      if (!(press || e.button === 1 || space || (e.button === 0 && !onScreen))) return;
+      drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, press,
+        pick: !press && e.button === 0 && !space && mode === 'canvas' ? frameAt(t) : undefined };
       viewport.setPointerCapture(e.pointerId);
       viewport.classList.add('proto-dragging');
       e.preventDefault();
@@ -1183,9 +1200,10 @@
       cam.y = drag.cy + e.clientY - drag.y;
       apply();
     });
-    const release = () => {
+    const release = e => {
       // A press that did not move is a click: on a name it selects that frame, on the ground it deselects.
       if (drag && !drag.moved && drag.pick !== undefined) select(drag.pick);
+      if (drag && !drag.moved && drag.press && picking) pickAt(e.clientX, e.clientY);
       if (drag && drag.moved) {   // the click that ends a drag must not press the control under the pointer
         const swallow = e => { e.stopPropagation(); e.preventDefault(); };
         window.addEventListener('click', swallow, true);
@@ -1238,6 +1256,119 @@
     });
     window.addEventListener('keyup', e => { if (e.code === 'Space') { space = false; viewport.classList.remove('proto-grab'); } });
     window.addEventListener('blur', () => { space = false; viewport.classList.remove('proto-grab'); });
+
+    // ---------- Picking one element of a screen, for a comment on it ----------
+    // While a pick is on, a transparent layer lies over the canvas. No press reaches a screen, so a
+    // pick fires nothing there, not even on a disabled control (browsers differ in what a disabled
+    // control lets through); what lies under the pointer is asked of the page with
+    // elementsFromPoint. The outline is the kit's own, in its own layer: Markers does not hide it.
+    const catcher = make('div', 'proto-catch'), said = make('div', 'proto-said');
+    const target = make('div', 'proto-target'), targetName = make('span', 'proto-target-name');
+    catcher.tabIndex = -1;
+    catcher.hidden = target.hidden = true;
+    catcher.setAttribute('role', 'application');
+    said.setAttribute('role', 'status');
+    target.appendChild(targetName);
+    over.appendChild(target);
+    viewport.appendChild(catcher);
+    shell.appendChild(said);
+    let pointer = null;
+    const named = el => el.localName + (quoteOf(el) ? ' “' + quoteOf(el) + '”' : '');
+    // The inside of an svg counts as the svg: the outermost one inside the frame stands for it.
+    const outermost = (el, frameEl) => {
+      for (let s = el.closest('svg'); s && frameEl.contains(s); s = s.parentElement && s.parentElement.closest('svg')) el = s;
+      return el;
+    };
+    // The innermost element of the frame under a point; null on the frame's own ground, undefined off the frame.
+    function elementAt(x, y) {
+      const frameEl = F[picking.id].el;
+      for (const el of document.elementsFromPoint(x, y)) {
+        if (el === frameEl) return null;
+        if (frameEl.contains(el)) return outermost(el, frameEl);
+      }
+      return undefined;
+    }
+    // What the arrow keys step through: every element of the frame that is shown now, in document order.
+    function pickable(id) {
+      const frameEl = F[id].el;
+      return [...frameEl.querySelectorAll('*')].filter(el => {
+        if (outermost(el, frameEl) !== el) return false;
+        const r = rectIn(id, el);
+        return !!r && r.w > 0 && r.h > 0 && getComputedStyle(el).visibility === 'visible' && inView(r, windowOf(id, el));
+      });
+    }
+    function showTarget(el) {
+      const r = el && F[picking.id].el.contains(el) ? rectIn(picking.id, el) : null;
+      picking.el = r ? el : null;
+      target.hidden = !r;
+      if (!r) return;
+      target.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+      if (targetName.textContent !== named(el)) targetName.textContent = said.textContent = named(el);
+    }
+    // opener: the control that started the pick; focus may go there without ending it, so that
+    // pressing it again ends it. done(el) gets the picked element; ended() runs when the viewer leaves.
+    function pick(id, opener, done, ended) {
+      unpick();
+      if (!ready || !F[id] || id !== selected) return;
+      if (openPopover) openPopover.close();
+      picking = { id, opener, done, ended, el: null };
+      catcher.hidden = false;
+      catcher.setAttribute('aria-label', 'Choose an element of ' + F[id].name + '. The arrow keys step through them, Enter picks, Escape stops.');
+      shell.classList.add('proto-picking');
+      catcher.focus({ preventScroll: true });
+      if (pointer) showTarget(elementAt(pointer.x, pointer.y));
+      emit('pick', id);
+    }
+    // left: the viewer chose to stop (Escape, or a press off the screen), so ended() moves the focus.
+    function unpick(left) {
+      if (!picking) return;
+      const p = picking;
+      picking = null;
+      catcher.hidden = target.hidden = true;
+      targetName.textContent = said.textContent = '';
+      shell.classList.remove('proto-picking');
+      emit('pick', null);
+      if (left && p.ended) p.ended();
+    }
+    function pickAt(x, y) {
+      const el = elementAt(x, y);
+      if (el === undefined) return unpick(true);
+      if (!el) return;
+      const p = picking;
+      unpick();
+      p.done(el);
+    }
+    viewport.addEventListener('pointermove', e => {
+      pointer = { x: e.clientX, y: e.clientY };
+      if (picking && !drag) showTarget(elementAt(e.clientX, e.clientY) || null);
+    });
+    viewport.addEventListener('pointerleave', () => { pointer = null; if (picking) showTarget(null); });
+    viewport.addEventListener('wheel', () => { if (picking && pointer) showTarget(elementAt(pointer.x, pointer.y) || null); });
+    // Taken before the board's own keys: Escape here leaves the pick, not the selection or play.
+    window.addEventListener('keydown', e => {
+      if (!picking) return;
+      const t = e.composedPath()[0];
+      if (t instanceof Element && (t.matches('input, textarea, select') || t.isContentEditable)) return;
+      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (step) {
+        const list = pickable(picking.id), i = list.indexOf(picking.el);
+        if (list.length) showTarget(list[i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length]);
+      } else if (e.key === 'Enter') {
+        if (!picking.el) return;
+        const p = picking, el = p.el;
+        unpick();
+        p.done(el);
+      } else if (e.key === 'Escape') unpick(true);
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+    // Focus that moves anywhere but the catcher or the control that opened it ends the pick.
+    document.addEventListener('focusin', e => {
+      const t = e.composedPath()[0];
+      if (picking && t !== catcher && t !== picking.opener) unpick();
+    });
+    reviewStore.onChange(redraw);
 
     // ---------- Keeping the drawing current ----------
     behaviour.onChange(frameEl => {
@@ -1299,6 +1430,11 @@
       theme(name) { if (name !== undefined) setTheme(name, true); return theme; },
       textSize(n) { if (n !== undefined) setTextSize(n, true); return textSize; },
       highlight(id, number) { lit = id == null ? null : { id, number }; redraw(); },
+      pick, unpick: () => unpick(),
+      picking: () => (picking ? picking.id : null),
+      // The pins the inspector holds for a screen, the ones just picked included; null gives the stored ones back.
+      showPins(id, pins) { draft = id == null ? null : { id, pins }; redraw(); },
+      highlightPin(id, index) { litPin = id == null ? null : { id, index }; redraw(); },
       on(type, fn) { (listeners[type] ||= []).push(fn); },
     };
   }
@@ -1394,7 +1530,7 @@
       return { label, input };
     };
     const arrows = toggle('Arrows', 'arrows', 'The arrows between screens');
-    const markers = toggle('Markers', 'markers', 'The numbers and question marks on the screens');
+    const markers = toggle('Markers', 'markers', 'The numbers, question marks and comment pins on the screens');
 
     const sizeButtons = ['Small', 'Medium', 'Large'].map((name, i) => {
       const b = button('');
