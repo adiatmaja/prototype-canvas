@@ -1006,9 +1006,39 @@
         mark('proto-pin' + (isLit ? ' proto-lit' : ''), { x: r.x, y: r.y }, i + 1);
       });
     }
+    // ---------- New texts, shown in place ----------
+    // While Markers is on, the new wording of an element that holds only text stands in for its own
+    // nodes, on every screen, so the owner sees whether it fits. The nodes are kept and put back
+    // themselves, so the frame's markup returns exactly as the file has it. An entry held back shows
+    // none. The file is never changed: the agent makes a new text real from the review.
+    function wantedTexts() {
+      const want = new Map();
+      if (!shows.markers) return want;
+      ids.forEach(id => {
+        if (reviewStore.old(id)) return;
+        (draft && draft.id === id ? draft.pins : reviewStore.get(id).pins).forEach(p => {
+          const el = pinTarget(p, F[id].el), words = collapse(p.wording);
+          if (el && words && el.children.length === 0) want.set(el, words);
+        });
+      });
+      return want;
+    }
+    function showTexts() {
+      const want = wantedTexts();
+      [...previews.keys()].forEach(el => {
+        if (want.has(el)) return;
+        el.replaceChildren(...previews.get(el));
+        previews.delete(el);
+      });
+      want.forEach((words, el) => {
+        if (!previews.has(el)) previews.set(el, [...el.childNodes]);
+        if (el.textContent !== words) el.replaceChildren(document.createTextNode(words));
+      });
+    }
     function draw() {
       queued = false;
       if (!ready) return;
+      showTexts();   // first: a new text reflows its screen, and what follows is measured after it
       if (picking) showTarget(picking.el);   // a state change or a scroll moves or hides it
       marks.textContent = '';
       if (mode === 'play') { arrows.innerHTML = ''; drawMarks(current); return; }
@@ -1435,7 +1465,10 @@
       fit() { if (mode === 'play') fitPlay(); else fitBox(allBox(), 60, true); },
       fitSelection() { if (selected && mode === 'canvas') fitBox(wideBox(selected), 80, true); },
       arrows(on) { if (on !== undefined) setShown('arrows', on, true); return shows.arrows; },
-      markers(on) { if (on !== undefined) setShown('markers', on, true); return shows.markers; },
+      markers(on) {
+        if (on !== undefined) { setShown('markers', on, true); redraw(); emit('markers', shows.markers); }
+        return shows.markers;
+      },
       theme(name) { if (name !== undefined) setTheme(name, true); return theme; },
       textSize(n) { if (n !== undefined) setTextSize(n, true); return textSize; },
       highlight(id, number) { lit = id == null ? null : { id, number }; redraw(); },
@@ -1539,7 +1572,7 @@
       return { label, input };
     };
     const arrows = toggle('Arrows', 'arrows', 'The arrows between screens');
-    const markers = toggle('Markers', 'markers', 'The numbers, question marks and comment pins on the screens');
+    const markers = toggle('Markers', 'markers', 'The numbers, question marks, comment pins and new texts on the screens; off, each screen is as its file has it');
 
     const sizeButtons = ['Small', 'Medium', 'Large'].map((name, i) => {
       const b = button('');
@@ -2043,6 +2076,9 @@
       const heading = add(pinBlock, 'h2', 'proto-heading', 'Comments on elements');
       heading.append(' ');
       add(heading, 'span', 'proto-quiet', pins.length);
+      // With Markers off the screens show the file, so a new text typed here does not appear there.
+      live.markersOff = add(pinBlock, 'p', 'proto-in-pins-off', 'Markers is off, so the screen shows no pins and no new text.');
+      live.markersOff.hidden = ui.markers();
       const list = add(pinBlock, 'ol', 'proto-in-pins-list');
       pins.forEach((p, i) => {
         const el = pinTarget(p, f.el);
@@ -2121,6 +2157,7 @@
     }
     ui.on('select', render);
     ui.on('pick', syncPick);
+    ui.on('markers', on => { if (live && live.markersOff) live.markersOff.hidden = on; });
     ui.on('state', id => {
       if (!live || live.id !== id) return;
       const now = ui.state(id);
