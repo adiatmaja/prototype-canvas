@@ -11,8 +11,10 @@ that already made one like this".
   on the button itself. The others load screens in iframes or as pictures, need a Node or Python
   step, and keep the wires in a separate manifest (`flowstage.json`, a model JSON, `flow.json`,
   `flow.yaml`) or draw them by hand.
-- **What most of them do and this kit does not**: comments pinned on a screen and handed back to the
-  agent as text (Flowstage, Flow Review, Local Design Canvas, Easel, Wireflow Review, dsh-design).
+- **What most of them do, and this kit does too since 0.3.0**: comments pinned on an element of a
+  screen and handed back to the agent as text (Flowstage, Flow Review, Local Design Canvas, Easel,
+  Wireflow Review, dsh-design). On 2026-12-09, when this was fetched, the kit took one comment per
+  screen only.
 - **Deciding test**: does the board open from a plain file with nothing installed, with screens that
   are real HTML in the project's own look, and can an arrow never disagree with what the button
   does? Only a single-document kit with arrows derived from the buttons passes all three.

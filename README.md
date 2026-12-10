@@ -16,7 +16,8 @@ Plain HTML, CSS and JavaScript. No framework, no build step, no dependency, no n
 
 ## Try it
 
-Open [`demo/index.html`](demo/index.html) from a file in a browser. It is a board for an invented
+Open the [live demo](https://adiatmaja.github.io/prototype-canvas/demo/), or open
+[`demo/index.html`](demo/index.html) from a file in a browser. It is a board for an invented
 neighbourhood tool library: a member on the phone, desk staff on the desktop. Click a frame to read
 its notes, press Play to walk a path, and use "Copy review" to see what the agent would receive.
 The canvas has a light and a dark theme and follows the system's on a first visit.
@@ -61,6 +62,14 @@ To update, replace the folder with a newer tag and read [`CHANGELOG.md`](CHANGEL
 Point the agent at `kit/README.md`; the rules travel with the kit, so an agent that has only that
 folder can write a board.
 
+```text
+  the agent writes         you open it            you review it            the agent applies
+  the board         --->   in a browser    --->   and press         --->   the pasted review
+  (one HTML page)          (map, play, check)     "Copy review"            to the same file
+        ^                                                                         |
+        +-------------------------- you open it again ----------------------------+
+```
+
 - **The check.** Each time a board opens it checks itself. The badge in the top bar shows the count
   and lists each fault. `window.protoCanvas.check()` returns the same list, so an agent that opens
   the board in a browser can read it without looking at the screen.
@@ -89,9 +98,11 @@ README on 2026-12-09, and the full notes are in [`docs/research/similar-tools.md
 - **One document.** All screens share one page, so two screens that need different stylesheets can
   clash. Size a screen with container units (`cqw`, `cqh`, `@container`), never `vh`, `vw` or
   `@media`. The reasoning is in [`docs/research/frame-isolation.md`](docs/research/frame-isolation.md).
-- **Chromium is the browser reviewed.** Other browsers are not promised.
+- **Reviewed in Chromium and WebKit**, the engines of Chrome, Edge and Safari. Firefox has not
+  been tried.
 - **The review lives in the browser** until it is copied.
-- **No editing on the canvas.** The board is read and reviewed there; the agent changes the file.
+- **The canvas never changes the file.** A new text you type is only shown in place; every change
+  to the board is made by the agent, in the file.
 
 ## Licence
 
