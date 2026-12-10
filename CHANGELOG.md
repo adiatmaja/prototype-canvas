@@ -3,6 +3,12 @@
 Versions follow [Semantic Versioning](https://semver.org/). The public interface is the attribute
 contract in [`kit/README.md`](kit/README.md); every change to it gets a line here.
 
+## 0.4.1 (2026-12-10)
+
+- A board opened at a folder address (a web server showing `index.html` for `demo/`) now names the
+  folder in the first line of the review text, `(demo/)`, where it left the brackets empty. A board
+  opened from a file, or at an address that ends in its file name, reads as before.
+
 ## 0.4.0 (2026-12-10)
 
 - A new text the owner types for an element shows on the screen in place of the element's own

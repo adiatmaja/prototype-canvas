@@ -1,11 +1,11 @@
-/* prototype-canvas 0.4.0 | MIT | the rules are in README.md beside this file */
+/* prototype-canvas 0.4.1 | MIT | the rules are in README.md beside this file */
 (() => {
   'use strict';
 
   // ==========================================================================
   // 1. Contract
   // ==========================================================================
-  const VERSION = '0.4.0';
+  const VERSION = '0.4.1';
   const P = 'data-proto-';
   const BOARD_ATTRS = ['paths', 'section', 'frame', 'name', 'status', 'states', 'below', 'note', 'when',
     'question', 'to', 'kind', 'action', 'label', 'requires', 'needs-choice', 'option', 'needs-input',
@@ -283,7 +283,9 @@
   }
 
   function reviewText() {
-    let file = location.pathname.split('/').pop();
+    // A board served as its folder's index page has no file name in the address: name the folder.
+    const steps = location.pathname.split('/');
+    let file = steps.pop() || steps.pop() + '/';
     try { file = decodeURIComponent(file); } catch { /* keep it as written */ }
     const entries = reviewStore.all();
     // A screen's line, then one line under it per element, and the element's new wording under that.
