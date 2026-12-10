@@ -128,9 +128,10 @@ reports a screen with no way out.
 
 Never write these three yourself. Inside a frame the kit also sets `hidden` (per state and per tab),
 `disabled` (a control that is waiting) and `aria-selected` (a tab). While its Markers switch is on,
-it also shows a new text the owner typed (see the review below) in place of that element's own
-text, and puts the element's own nodes back when the new text goes. It changes nothing else, and
-never the file.
+it also previews what the owner marked in the review (see below): a new text in place of an
+element's own text, an element taken out of the page, an element shown at a new place among its
+siblings. It keeps the nodes it takes out or moves and puts those same nodes back when the preview
+goes. It changes nothing else, and never the file.
 
 ### In the page's script
 
@@ -203,8 +204,11 @@ Review of "Tool Library: prototype" (board.html)
 - m-browse "Browse tools": change. The filter should stay in view when the list scrolls.
 - m-ask "Ask to borrow": change
   - button "Check the request" at `#m-ask > footer > button`: Make it as tall as the day buttons.
-  - p "Which day will you collect it?" at `#m-ask > div:nth-of-type(1) > div > div:nth-of-type(1) > p:nth-of-type(1)`
-    new text: Which day suits you?
+  - button "Sat 16" at `#m-ask > div:nth-of-type(1) > div > div:nth-of-type(1) > div > button:nth-of-type(3)`: Closed on Saturdays now.
+    remove
+  - p "The desk is open 9 to 1." at `#m-ask > div:nth-of-type(1) > div > div:nth-of-type(1) > p:nth-of-type(2)`
+    move before: p "Which day will you collect it?" at `#m-ask > div:nth-of-type(1) > div > div:nth-of-type(1) > p:nth-of-type(1)`
+    new text: The desk is open 9 to 1 on weekdays.
 ```
 
 Apply it to the board:
@@ -230,16 +234,27 @@ An indented line under a screen's line is about one element of that screen, and 
   with no text has no quote (`input at ...`).
 - Find the element with the selector, in the board's document: it matches that one element. Then
   confirm it with the tag and the quote. The selector locates; the quote is the check.
-- **Find every element the review names before you change anything.** The selectors describe the
-  board as the owner saw it; an edit that adds or removes an element can make a later selector
-  point at a different one.
+- **Find every element the review names before you change anything**: each element line's element,
+  and each sibling a `move` line names. The selectors describe the file as it is now; an edit that
+  adds, removes or moves an element can make a later selector point at a different one.
 - Act on the comment for that element alone. Its screen's own comment, if any, is on the line above.
 - `new text: <wording>` on the next line means that element's text becomes exactly that wording.
   Change nothing else about the element for it. The owner may have seen the new text on the screen
   already: the board previews it in their browser while they type. The file still holds the old
   text until you edit it, and a board you open yourself shows the file.
-- **If the selector matches nothing, or the element it matches does not fit the tag and the quote,
-  do not guess. Change nothing for that line, and tell the owner the element was not found.**
+- `remove` on the next line means: delete that element, with everything inside it, and nothing
+  else. An element marked `remove` has no `move` or `new text:` line; its comment, if any, is on the
+  element line. An element inside a removed one gets no line of its own.
+- `move before: <tag> "<quote>" at <selector>` (or `move after:`) names a sibling of that element,
+  a child of the same parent, found the same way. Put the element directly before (or after) that
+  sibling, among the same parent's children, without changing the element or the sibling. The line
+  states where the element stands once every `remove` and `move` of the review is done, so act on
+  them all from the elements found at the start. Under a `move` line a `new text:` line may follow.
+- **If a selector matches nothing, or the element it matches does not fit the tag and the quote,
+  do not guess.** This holds for the element and for a sibling a `move` line names. **Change
+  nothing for that line, and tell the owner the element was not found.**
+- Run the check after the edits: a removed button can leave a screen that nothing leads to, or one
+  with no way out.
 
 A screen with element lines but no comment of its own reads `change`; an `approved` screen may also
 carry element lines. Lines under `Screens no longer on the board:` carry theirs the same way.

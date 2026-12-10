@@ -3,6 +3,28 @@
 Versions follow [Semantic Versioning](https://semver.org/). The public interface is the attribute
 contract in [`kit/README.md`](kit/README.md); every change to it gets a line here.
 
+## Unreleased
+
+- A pin can now remove its element, or move it earlier or later among its own siblings, from the
+  inspector. While Markers is on the screen shows the result at once, on every screen and in play:
+  a removed element is taken out of the page (no attribute is written; a removed button draws no
+  arrow), a moved one stands at its new place. The file is never changed.
+- The review text gains two lines under an element line: `    remove`, and
+  `` move before: <tag> "<quote>" at `<selector>` `` (or `move after:`), naming the sibling the
+  element ends beside once every removal and move is done. Remove wins: a removed element gets no
+  move or `new text:` line, and an element inside a removed one is left out. A move that ends where
+  the file has it writes no line. The first line and the screen lines are unchanged.
+- The rules in `kit/README.md` tell the agent to find every named element and sibling before any
+  edit, to delete only the removed element, to place a moved one beside the named sibling in the
+  same parent, to change nothing and say so when an element or sibling is not found, and to run
+  the check afterwards.
+- Stored pins gain two optional fields: `remove: true`, and `place`, the element's index among its
+  parent's element children in the final order. They are written only when set, so entries stored
+  by 0.3 and 0.4 load and save unchanged.
+- Every selector the kit computes or resolves, every quote, `check()` and `review()` read the file:
+  the preview's nodes are put back for the read and shown again in the same step.
+- The attribute names, `window.protoCanvas` and the shape of a fault are unchanged.
+
 ## 0.4.1 (2026-12-10)
 
 - A board opened at a folder address (a web server showing `index.html` for `demo/`) now names the

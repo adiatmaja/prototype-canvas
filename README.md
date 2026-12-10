@@ -84,9 +84,9 @@ folder can write a board.
   the board in a browser can read it without looking at the screen.
 - **The review.** Select a screen, type a comment or approve it, or comment on one element of it,
   then press "Copy review". The text names each screen as approved or as needing a change, with a
-  line per element under it; paste it to the agent, which applies it. A new text you type for an
-  element shows on the screen at once, so you see whether it fits; the file stays as it is until
-  the agent applies the review.
+  line per element under it; paste it to the agent, which applies it. A new text, a removed
+  element or an element moved among its siblings shows on the screen at once, so you see the
+  result; the file stays as it is until the agent applies the review.
 
 ## What is in the repository
 

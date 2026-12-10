@@ -289,11 +289,12 @@ and the demo board must list none. Both are part of the review of every version.
 For the selected frame the right panel has a comment box and an "Approve this screen" tick, and
 "Comment on an element": the owner picks one element of the screen (pointer or arrow keys; a pick
 never fires the screen's own behaviour) and writes a comment on it, and for an element that holds
-only text, the text it should read. Each such pin is numbered on the screen. While Markers is on,
-a new text shows on the screen in place of the element's own text as it is typed, on every screen
-and in play, so the owner sees whether it fits; the element's own nodes are kept and put back, so
-the frame returns exactly as the file has it, and every quote and fault reads the file's text.
-Markers off shows the screens as the file has them; an entry held back shows no new text. What is typed stays in
+only text, the text it should read; a pin can also remove its element, or move it earlier or later
+among its own siblings. Each such pin is numbered on the screen. While Markers is on, a new text, a
+removal and a move show on the screen as they are made, on every screen and in play; the nodes
+taken out or moved are kept and put back themselves, so the frame returns exactly as the file has
+it, and every selector, quote and fault is read with the file's own nodes in place.
+Markers off shows the screens as the file has them; an entry held back shows no preview. What is typed stays in
 the browser, under a key that carries the board's own path, because pages opened from files share
 one storage. "Copy review" puts this on the clipboard:
 
@@ -307,7 +308,9 @@ Review of "Tool Library: prototype" (board.html)
 
 An element line names the element by a CSS selector rooted at the frame and a quote of its text,
 as the W3C Web Annotation Data Model does (`docs/research/contract-and-versioning.md`); a
-`new text:` line under it carries a new wording. The agent applies it: it sets
+`new text:` line under it carries a new wording, `remove` deletes the element, and
+`move before:` / `move after:` names the sibling it ends beside (the RFC 6902 operation words and
+the RFC 5261 positions). The agent applies it: it sets
 `data-proto-status="approved"` on the approved frames and changes the others, and an element line
 only on the element it names, changing nothing when the selector and quote do not find it. A comment on a frame that is no longer on the board is listed at the end, marked as such.
 A comment or approval written before its frame's markup changed, element comments included, is held back from the text until
