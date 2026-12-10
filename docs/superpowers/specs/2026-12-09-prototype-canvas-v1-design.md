@@ -296,7 +296,9 @@ Review of "Tool Library: prototype" (board.html)
 
 The agent applies it: it sets `data-proto-status="approved"` on the approved frames and changes the
 others. A comment on a frame that is no longer on the board is listed at the end, marked as such.
-"Clear review" empties it. The kit's rules tell the agent what to do with a pasted review.
+A comment or approval written before its frame's markup changed is held back from the text until
+the owner confirms or clears it (a change of status or of whitespace alone does not count).
+"Clear review" empties it, held-back notes included. The kit's rules tell the agent what to do with a pasted review.
 
 ## What the repository holds
 

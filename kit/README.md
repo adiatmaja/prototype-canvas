@@ -213,6 +213,12 @@ Apply it to the board:
 
 A line may read `approved. <comment>`: set the status and also act on the comment.
 
+The review holds only what the owner wrote about a screen as it is now. A comment or approval written
+before the frame's markup changed is held back: it is left out of the text and the count, and the
+board marks that screen until the owner confirms the note still applies or clears it. Changing
+`data-proto-status`, or only the whitespace, does not count as a change; a change made only in the
+stylesheet is not seen.
+
 ## Links
 
 | Link | Opens |
