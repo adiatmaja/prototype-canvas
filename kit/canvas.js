@@ -2278,7 +2278,7 @@
       });
       const to = placeIn(p) != null && movedTo(el, shape);
       const name = n => { const q = quoteOf(n); return q ? '“' + q + '”' : n.localName; };
-      add(body, 'p', 'proto-in-pin-where', p.remove ? 'Taken off the screen. The review asks to delete it.'
+      add(body, 'p', 'proto-in-pin-where', p.remove ? 'Removed from this screen'
         : to ? 'Now ' + to.side + ' ' + name(to.el) : 'Not moved');
     }
     // The element goes beside a sibling. Every placed element of the parent is given its slot in
