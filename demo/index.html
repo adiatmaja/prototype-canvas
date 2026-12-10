@@ -77,8 +77,7 @@
         <h2>Not on the shelves?</h2>
         <p class="tl-quiet">The library buys two tools a month from what members ask for.</p>
         <p><button class="tl-btn" type="button"
-                   data-proto-action="Would open a short form to suggest a tool"
-                   data-proto-question="Is suggesting a tool part of the first release?">Suggest a tool</button></p>
+                   data-proto-action="Would open a short form to suggest a tool">Suggest a tool</button></p>
       </div>
     </div>
     <nav class="tl-nav">
@@ -99,8 +98,7 @@
     <div class="tl-body">
       <p>
         <span class="tl-status" data-proto-when="free">Free to borrow</span>
-        <span class="tl-status is-out" data-proto-when="out"
-              data-proto-question="Should a member be able to join a waiting list for a tool that is out?">Out on loan, due back Thu 21 May</span>
+        <span class="tl-status is-out" data-proto-when="out">Out on loan, due back Thu 21 May</span>
       </p>
       <dl class="tl-ident">
         <dt>Tag</dt><dd class="tl-mono"><span data-proto-when="free">0412</span><span data-proto-when="out">0398</span></dd>
@@ -243,7 +241,8 @@
     <header class="tl-bar"><h1>My loans</h1></header>
     <div class="tl-tabs" role="tablist">
       <button type="button" role="tab" aria-selected="true" data-proto-tab="home">At home</button>
-      <button type="button" role="tab" aria-selected="false" data-proto-tab="asked">Asked</button>
+      <button type="button" role="tab" aria-selected="false" data-proto-tab="asked"
+              data-proto-question="Should a tool that is out take a place on a waiting list, shown here?">Asked</button>
       <button type="button" role="tab" aria-selected="false" data-proto-tab="back">Returned</button>
     </div>
     <div class="tl-body">
