@@ -1116,9 +1116,10 @@
       }
       const gOut = down ? bf : bf - 1;
       const gIn = bt === bf ? gOut : down ? bt - 1 : bt;
-      // Leave by the side facing the destination; straight above or below it, by the side nearest the control.
+      // Leave by the side facing the destination; straight above or below it, by the side nearest the
+      // control, and by the right for a control in the middle, whichever way a browser rounds it.
       const mid = A.x + A.w / 2;
-      const leftSide = Math.abs(tx - mid) < A.w / 2 ? sx < mid : tx < mid;
+      const leftSide = Math.abs(tx - mid) < A.w / 2 ? sx < mid - 1 : tx < mid;
       const n = turn('side' + c.from + leftSide);
       const ex = leftSide ? A.x - 70 - n * LANE : A.x + A.w + 70 + n * LANE;
       const y1 = laneIn(gOut);

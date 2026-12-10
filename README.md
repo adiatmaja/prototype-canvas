@@ -125,8 +125,8 @@ README on 2026-12-09, and the full notes are in [`docs/research/similar-tools.md
 - **One document.** All screens share one page, so two screens that need different stylesheets can
   clash. Size a screen with container units (`cqw`, `cqh`, `@container`), never `vh`, `vw` or
   `@media`. The reasoning is in [`docs/research/frame-isolation.md`](docs/research/frame-isolation.md).
-- **Reviewed in Chromium and WebKit**, the engines of Chrome, Edge and Safari. Firefox has not
-  been tried.
+- **Reviewed in Chromium, WebKit and Firefox**, the engines of Chrome, Edge, Safari and Firefox,
+  on a desktop. Phones and tablets have not been tried.
 - **The review lives in the browser** until it is copied.
 - **The canvas never changes the file.** A new text, a removed element or a moved one is only
   shown in place; every change to the board is made by the agent, in the file.
