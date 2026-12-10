@@ -1464,10 +1464,13 @@
       const t = e.target;
       if (t.closest('.proto-states, .proto-pill')) return;
       const onScreen = t.closest(sel('frame'));
-      // While picking, a press lands on the catcher: it picks when it does not move, and pans when it does.
+      // While picking, a press lands on the catcher: it picks when it does not move; when it does, it
+      // scrolls the screen's list it started on, as a drag there does outside a pick, or else pans.
       const press = !!picking && e.button === 0 && !space;
       if (!(press || e.button === 1 || space || (e.button === 0 && !onScreen))) return;
-      drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, press,
+      const area = press ? listAt(e.clientX, e.clientY) : null;
+      drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, press, area,
+        top: area && area.scrollTop, scale: area && (area.getBoundingClientRect().height / area.offsetHeight || 1),
         pick: !press && e.button === 0 && !space && mode === 'canvas' ? frameAt(t) : undefined };
       viewport.setPointerCapture(e.pointerId);
       viewport.classList.add('proto-dragging');
@@ -1477,6 +1480,7 @@
       if (!drag) return;
       if (!drag.moved && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 4) return;
       drag.moved = true;
+      if (drag.area) { drag.area.scrollTop = drag.top - (e.clientY - drag.y) / drag.scale; return; }
       cam.x = drag.cx + e.clientX - drag.x;
       cam.y = drag.cy + e.clientY - drag.y;
       apply();
@@ -1485,6 +1489,7 @@
       // A press that did not move is a click: on a name it selects that frame, on the ground it deselects.
       if (drag && !drag.moved && drag.pick !== undefined) select(drag.pick);
       if (drag && !drag.moved && drag.press && picking) pickAt(e.clientX, e.clientY);
+      if (drag && drag.moved && drag.area && picking) showTarget(elementAt(e.clientX, e.clientY) || null);
       if (drag && drag.moved) {   // the click that ends a drag must not press the control under the pointer
         const swallow = e => { e.stopPropagation(); e.preventDefault(); };
         window.addEventListener('click', swallow, true);
@@ -1569,21 +1574,43 @@
       }
       return undefined;
     }
-    // What the arrow keys step through: every element of the frame that is shown now, in document order.
+    // The scrolling list of the picked screen under a point, when it has more than it shows.
+    function listAt(x, y) {
+      const el = elementAt(x, y), a = el && el.closest(sel('scroll'));
+      return a && F[picking.id].el.contains(a) && a.scrollHeight > a.clientHeight ? a : null;
+    }
+    // What the arrow keys step through: every element of the frame that is shown now, in document
+    // order, and what its list holds out of view, as the walk scrolls the list to it.
     function pickable(id) {
       const frameEl = F[id].el;
       return [...frameEl.querySelectorAll('*')].filter(el => {
         if (outermost(el, frameEl) !== el) return false;
         const r = rectIn(id, el);
-        return !!r && r.w > 0 && r.h > 0 && getComputedStyle(el).visibility === 'visible' && inView(r, windowOf(id, el));
+        if (!r || r.w <= 0 || r.h <= 0 || getComputedStyle(el).visibility !== 'visible') return false;
+        if (inView(r, windowOf(id, el))) return true;
+        const a = el.parentElement.closest(sel('scroll')), ar = a && frameEl.contains(a) && rectIn(id, a);
+        return !!ar && inView(ar, windowOf(id, a)) && r.x + r.w / 2 >= ar.x && r.x + r.w / 2 <= ar.x + ar.w;
       });
     }
+    // Scrolls the screen's own lists only: scrollIntoView would also move the page and the canvas.
+    function reveal(el) {
+      for (let a = el.parentElement.closest(sel('scroll')); a && F[picking.id].el.contains(a); a = a.parentElement && a.parentElement.closest(sel('scroll'))) {
+        const r = el.getBoundingClientRect(), s = a.getBoundingClientRect(), k = s.height / a.offsetHeight || 1;
+        const top = s.top + a.clientTop * k, bottom = top + a.clientHeight * k;
+        if (r.top < top) a.scrollTop -= (top - r.top) / k;
+        else if (r.bottom > bottom) a.scrollTop += Math.min(r.bottom - bottom, r.top - top) / k;
+      }
+    }
+    // The outline covers only what the screen shows of the element; it keeps the element while a
+    // list scrolls it out of view, so the outline comes back with it.
     function showTarget(el) {
       const r = el && F[picking.id].el.contains(el) ? rectIn(picking.id, el) : null;
       picking.el = r ? el : null;
-      target.hidden = !r;
-      if (!r) return;
-      target.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+      const w = r && windowOf(picking.id, el), x = r && Math.max(r.x, w.x), y = r && Math.max(r.y, w.y);
+      const cw = r && Math.min(r.x + r.w, w.x + w.w) - x, ch = r && Math.min(r.y + r.h, w.y + w.h) - y;
+      target.hidden = !r || cw <= 0 || ch <= 0;
+      if (target.hidden) return;
+      target.style.cssText = `left:${x}px;top:${y}px;width:${cw}px;height:${ch}px`;
       if (targetName.textContent !== named(el)) targetName.textContent = said.textContent = named(el);
     }
     // opener: the control that started the pick; focus may go there without ending it, so that
@@ -1633,9 +1660,10 @@
       const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
       if (step) {
         const list = pickable(picking.id), i = list.indexOf(picking.el);
-        if (list.length) showTarget(list[i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length]);
+        const next = list[i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length];
+        if (next) { reveal(next); showTarget(next); }
       } else if (e.key === 'Enter') {
-        if (!picking.el) return;
+        if (!picking.el || target.hidden) return;
         const p = picking, el = p.el;
         unpick();
         p.done(el);
