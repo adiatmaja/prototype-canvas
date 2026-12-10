@@ -1938,20 +1938,28 @@
       // The review box stands at the foot of the panel whatever is above it. It is built once per
       // selection and then only patched, so the caret never moves while the viewer types.
       const entry = reviewStore.get(id);
+      // Comments on single elements stand in a block of their own above the box, so the box stays
+      // short whatever their number. The list holds the stored pins and the ones just picked; one
+      // with neither a comment nor a new text is not stored, so it is gone after a reload.
+      const pinBlock = make('section', 'proto-in-block proto-in-pins');
       const review = add(panel, 'section', 'proto-in-review');
       // Written before the screen changed: shown as stored, held back until confirmed or cleared.
       let held = null;
       if (reviewStore.old(id)) {
         held = add(review, 'div', 'proto-in-held');
-        const what = entry.comment.trim() && entry.approved ? 'This comment and approval are' : entry.approved ? 'This approval is' : 'This comment is';
+        const n = entry.pins.length;
+        const parts = [entry.comment.trim() && 'comment', entry.approved && 'approval',
+          n && (n === 1 ? 'comment on one element' : 'comments on ' + n + ' elements')].filter(Boolean);
+        const many = parts.length > 1 || n > 1;
+        const what = 'Your ' + (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]);
         const head = add(held, 'p', 'proto-in-held-head');
         head.append(changedMark(), make('span', '', 'Written before this screen changed'));
-        add(held, 'p', 'proto-in-held-text', what + ' left out of Copy review until you confirm ' + (what.endsWith('are') ? 'them.' : 'it.'));
+        add(held, 'p', 'proto-in-held-text', what + (many ? ' are' : ' is') + ' left out of Copy review until you confirm ' + (many ? 'them.' : 'it.'));
         const actions = add(held, 'div', 'proto-in-held-actions');
         const keep = add(actions, 'button', 'proto-button', 'Still applies'), drop = add(actions, 'button', 'proto-button proto-plain', 'Clear');
         keep.type = drop.type = 'button';
         keep.addEventListener('click', () => reviewStore.set(id, {}));
-        drop.addEventListener('click', () => reviewStore.set(id, { comment: '', approved: false }));
+        drop.addEventListener('click', () => reviewStore.set(id, { comment: '', approved: false, pins: [] }));
       }
       const field = add(review, 'label', 'proto-in-field');
       add(field, 'span', 'proto-in-label', 'Comment for the agent');
@@ -1960,23 +1968,149 @@
       box.placeholder = 'What should change on this screen?';
       box.value = entry.comment;
       box.addEventListener('input', () => reviewStore.set(id, { comment: box.value }));
+      const pickRow = add(review, 'div', 'proto-in-pick');
+      const pickButton = add(pickRow, 'button', 'proto-button');
+      pickButton.type = 'button';
+      pickButton.append(pinGlyph(), 'Comment on an element');
+      const pickNote = add(pickRow, 'p', 'proto-in-pick-note');
       const approve = add(review, 'label', 'proto-switch');
       const tick = add(approve, 'input');
       tick.type = 'checkbox';
       tick.checked = entry.approved;
       tick.addEventListener('change', () => reviewStore.set(id, { approved: tick.checked }));
       approve.append('Approve this screen');
-      live = { id, box, tick, stateButtons, held };
+      live = { id, box, tick, stateButtons, held, pinBlock, pickButton, pickNote, pins: entry.pins, quiet: false };
+      live.sig = pinSig(id);
+      pickButton.addEventListener('click', () => {
+        if (ui.picking() === id) { ui.unpick(); syncPick(); return; }
+        ui.pick(id, pickButton, picked, () => { if (pickButton.isConnected) pickButton.focus(); });
+      });
+      drawPins();
+      syncPick();
+    }
+
+    // ---------- Comments on single elements ----------
+    // The pin of a comment on one element: the same drop as on the screen, holding its number.
+    function pinGlyph(number) {
+      const el = make('span', 'proto-in-pin-mark' + (number == null ? ' proto-in-pin-sign' : ''), number == null ? null : number);
+      el.setAttribute('aria-hidden', 'true');
+      return el;
+    }
+    const pinSig = id => JSON.stringify(reviewStore.get(id).pins) + reviewStore.old(id);
+    // A pin field typed in writes the list as it stands; the store keeps only the pins with words.
+    function savePins() {
+      live.quiet = true;
+      try { reviewStore.set(live.id, { pins: live.pins }); } finally { live.quiet = false; }
+    }
+    function picked(el) {
+      const f = F[live.id], selector = selectorFor(el, f.el);
+      if (!selector) {   // only on a board whose ids repeat, which the check reports
+        live.pickNote.textContent = 'That element cannot be told apart from another one on the board (an id is used twice), so it cannot take a comment.';
+        live.pickButton.focus();
+        return;
+      }
+      let pin = live.pins.find(p => p.selector === selector);
+      if (!pin) live.pins.push(pin = { selector, tag: el.localName, quote: quoteOf(el), comment: '', wording: '' });
+      drawPins();
+      syncPick();
+      const item = live.pinBlock.querySelectorAll('.proto-in-pin')[live.pins.indexOf(pin)];
+      const first = item && item.querySelector('textarea');
+      if (!first) return;
+      item.scrollIntoView({ block: 'nearest' });
+      first.focus({ preventScroll: true });
+    }
+    // The pin list, built again only when a pin is added or removed, or the entry changes from
+    // elsewhere: never while one of its fields is typed in.
+    function drawPins() {
+      const { id, pinBlock, pins } = live, f = F[id], old = reviewStore.old(id);
+      ui.showPins(id, pins);
+      pinBlock.textContent = '';
+      if (!pins.length) { pinBlock.remove(); return; }
+      const review = panel.querySelector('.proto-in-review');
+      if (!pinBlock.isConnected) panel.insertBefore(pinBlock, review);
+      // The review box stands over the foot of the panel: a pin field scrolled to is brought clear of it.
+      ui.right.style.scrollPaddingBottom = review.offsetHeight + 12 + 'px';
+      const heading = add(pinBlock, 'h2', 'proto-heading', 'Comments on elements');
+      heading.append(' ');
+      add(heading, 'span', 'proto-quiet', pins.length);
+      const list = add(pinBlock, 'ol', 'proto-in-pins-list');
+      pins.forEach((p, i) => {
+        const el = pinTarget(p, f.el);
+        const li = add(list, 'li', 'proto-in-pin');
+        li.appendChild(pinGlyph(i + 1));
+        const body = add(li, 'div', 'proto-in-pin-body');
+        const head = add(body, 'div', 'proto-in-pin-head');
+        const what = add(head, 'div', 'proto-in-pin-what');
+        add(what, 'span', 'proto-in-label', p.quote ? '“' + p.quote + '”' : p.tag);
+        add(what, 'span', 'proto-quiet', p.quote ? p.tag : p.selector);
+        const words = (p.quote ? p.tag + ' “' + p.quote + '”' : p.tag);
+        if (!old) {
+          const remove = add(head, 'button', 'proto-button proto-plain proto-in-pin-remove');
+          remove.type = 'button';
+          remove.setAttribute('aria-label', 'Remove the comment on ' + words);
+          remove.title = 'Remove';
+          remove.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+          remove.addEventListener('click', () => {
+            live.pins.splice(live.pins.indexOf(p), 1);
+            savePins();
+            drawPins();
+            const next = live.pinBlock.querySelectorAll('.proto-in-pin-remove')[Math.min(i, live.pins.length - 1)];
+            (next || live.pickButton).focus();
+          });
+        }
+        if (!el) {
+          const lost = add(body, 'p', 'proto-in-pin-lost');
+          lost.append(changedMark(), make('span', '', 'No longer found on this screen'));
+        }
+        // A text field per thing said, or, while the entry is held back, the words as stored.
+        const text = el && el.children.length === 0 ? collapse(el.textContent) : '';
+        const area = (label, className, value, placeholder, onInput) => {
+          if (old) {
+            if (collapse(value)) add(body, 'p', 'proto-in-pin-said', (label === 'New text' ? 'New text: ' : '') + collapse(value));
+            return;
+          }
+          const field = add(body, 'label', 'proto-in-field proto-in-pin-field');
+          add(field, 'span', 'proto-in-pin-label', label);
+          const input = add(field, 'textarea', className);
+          input.rows = label === 'New text' && collapse(value).length <= 32 ? 1 : 2;   // a short label needs no second line
+          input.value = value;
+          if (placeholder) input.placeholder = placeholder;
+          input.addEventListener('input', () => { onInput(input.value); savePins(); });
+        };
+        area('Comment', 'proto-in-pin-comment', p.comment, 'What should change here?', v => { p.comment = v; });
+        // The new wording of an element that holds only text, starting from its text; the same
+        // words as the element's own are no new text.
+        if (text || collapse(p.wording)) area('New text', 'proto-in-pin-wording', collapse(p.wording) ? p.wording : text, '',
+          v => { p.wording = text && collapse(v) === text ? '' : v; });
+        const on = () => ui.highlightPin(id, live.pins.indexOf(p)), off = () => ui.highlightPin(null);
+        li.addEventListener('mouseenter', on);
+        li.addEventListener('mouseleave', off);
+        li.addEventListener('focusin', on);
+        li.addEventListener('focusout', off);
+      });
+    }
+    // The pick control: pressed while a pick is on, and not offered while the entry is held back.
+    function syncPick() {
+      if (!live) return;
+      const on = ui.picking() === live.id, old = reviewStore.old(live.id);
+      live.pickButton.setAttribute('aria-pressed', String(on));
+      live.pickButton.disabled = old;
+      live.pickNote.textContent = old ? 'Confirm or clear the note above first, then comment on an element.'
+        : on ? 'Click an element on the screen, or step through them with the arrow keys and press Enter. Escape stops.' : '';
+      live.pickNote.hidden = !live.pickNote.textContent;
     }
 
     function render(id) {
       ui.highlight(null);   // a line that is removed never reports the pointer leaving it
+      ui.highlightPin(null);
+      ui.showPins(null);
       live = null;
       panel.textContent = '';
       ui.right.scrollTop = 0;
       if (id && F[id]) renderFrame(id); else renderBoard();
     }
     ui.on('select', render);
+    ui.on('pick', syncPick);
     ui.on('state', id => {
       if (!live || live.id !== id) return;
       const now = ui.state(id);
@@ -1984,7 +2118,8 @@
     });
     // The review changed, here or from the top bar (Clear review). The text box is left alone while it is typed in.
     // The overview's list of changed screens is redrawn; a held note goes once its entry is current
-    // or gone, and the focus it held moves to the comment box.
+    // or gone, and the focus it held moves to the comment box. The pins are drawn again when they or
+    // the entry's standing changed from anywhere but their own fields.
     reviewStore.onChange(() => {
       if (!live) {
         if (panel.querySelector('.proto-in-changed') || Object.keys(F).some(id => reviewStore.old(id))) render(ui.selected());
@@ -1999,6 +2134,13 @@
         live.held = null;
         if (focused) live.box.focus();
       }
+      const sig = pinSig(live.id);
+      if (sig !== live.sig && !live.quiet) {
+        live.pins = entry.pins;
+        drawPins();
+        syncPick();
+      }
+      live.sig = sig;
     });
     render(ui.selected());
   }
