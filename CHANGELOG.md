@@ -8,8 +8,6 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
 - While you choose an element to comment on, a drag on a screen's scrolling list scrolls it, as it
   does outside the pick, and a still press still picks; the arrow keys scroll the list to the
   element they reach. The outline stays on its element and covers only what the list shows of it.
-- A list keeps how far it was scrolled while a removal or a move is shown, switched off, or read
-  for the review.
 - An arrow to a screen straight below leaves a control in the middle of its screen by the right in
   every browser. The boards and the review were also run in Firefox.
 - The contract is unchanged.
