@@ -61,7 +61,7 @@
     const short = text => { text = (text || '').replace(/\s+/g, ' ').trim(); return text.length > 40 ? text.slice(0, 39) + '…' : text; };
     const name = el => short(el.getAttribute(P + 'name'));
     const describe = (el, what) => {
-      const text = el === document.documentElement || el === document.body ? '' : short(el.getAttribute(P + 'label') || el.textContent);
+      const text = el === document.documentElement || el === document.body ? '' : short(el.getAttribute(P + 'label') || fileText(el));
       return (what || el.tagName.toLowerCase()) + (text ? ' "' + text + '"' : '');
     };
     const frameName = el => (name(el) || el.id ? 'frame "' + (name(el) || el.id) + '"' : 'a frame with no id');
@@ -138,7 +138,7 @@
     links.forEach(a => {
       const start = (a.getAttribute('href') || '').replace(/^#/, '');
       if (counts.has(start)) { reached.add(start); walked.add(start); }
-      else add('error', null, 'path "' + short(a.textContent) + '" starts on "' + start + '", which is not a frame');
+      else add('error', null, 'path "' + short(fileText(a)) + '" starts on "' + start + '", which is not a frame');
     });
     const hasStart = walked.size > 0;   // with no valid start the missing path is the error; every frame would be an island
     walked.forEach(id => (exits.get(id) || []).forEach(next => walked.add(next)));   // a Set visits what is added while it is walked
@@ -189,8 +189,17 @@
   // frame with an id of its own, and walks down with ">"; it must match that one element and no
   // other. The quote is a cue for the reader, cut as the check cuts what it describes.
   const collapse = text => String(text || '').replace(/\s+/g, ' ').trim();
+  // An element's text as the file has it: what textContent gives, read through any new text the
+  // canvas shows in place of an element's own nodes (section 5). Every reader of a screen's words
+  // asks this, so nothing the kit stores, checks or hands out ever quotes a preview.
+  const previews = new Map();   // element -> its own child nodes, kept while a new text stands in for them
+  function fileText(node) {
+    if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) return node.data;
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+    return [...(previews.get(node) || node.childNodes)].map(fileText).join('');
+  }
   function quoteOf(el) {
-    const text = collapse(el.getAttribute(P + 'label') || el.textContent);
+    const text = collapse(el.getAttribute(P + 'label') || fileText(el));
     return text.length > 40 ? text.slice(0, 39) + '…' : text;
   }
   function selectorFor(el, frameEl) {
@@ -435,7 +444,7 @@
   // for the check to report.
   function readBoard() {
     const frames = Object.create(null), controls = Object.create(null), sections = [];
-    const text = el => el.textContent.trim().replace(/\s+/g, ' ');
+    const text = el => fileText(el).trim().replace(/\s+/g, ' ');
     document.querySelectorAll(sel('section')).forEach(sectionEl => {
       const section = { name: attr(sectionEl, 'section') || '', frames: [] };
       sectionEl.querySelectorAll(sel('frame')).forEach(el => {
@@ -1821,7 +1830,7 @@
     function optionFor(f, o) {
       const el = [...f.el.querySelectorAll(sel('option'))].find(option =>
         parseDestinations(attr(option, 'option'), f.id).some(d => d.frame === o.frame && d.state === o.state));
-      return el ? el.textContent.trim().replace(/\s+/g, ' ') : '';
+      return el ? fileText(el).trim().replace(/\s+/g, ' ') : '';
     }
     function outcomeLine(f, o, first) {
       const stays = o.frame === f.id, line = make('div', 'proto-in-outcome');
@@ -2064,7 +2073,7 @@
           lost.append(changedMark(), make('span', '', 'No longer found on this screen'));
         }
         // A text field per thing said, or, while the entry is held back, the words as stored.
-        const text = el && el.children.length === 0 ? collapse(el.textContent) : '';
+        const text = el && el.children.length === 0 ? collapse(fileText(el)) : '';
         const area = (label, className, value, placeholder, onInput) => {
           if (old) {
             if (collapse(value)) add(body, 'p', 'proto-in-pin-said', (label === 'New text' ? 'New text: ' : '') + collapse(value));
