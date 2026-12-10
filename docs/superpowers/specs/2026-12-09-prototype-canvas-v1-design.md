@@ -211,9 +211,9 @@ Built by the kit around the board's frames; the board page holds none of it.
 - **Theme**: light and dark, switched in the top bar. The first visit follows the system's
   setting; the choice is then remembered. Both themes fill the same colour roles (ground, recessed
   ground, three inks, hairline, control edge, one mark for selection and arrows, one for
-  branches), so nothing but the roles' values changes. The bar and the two panels float over the
-  canvas as rounded surfaces with a soft shadow, and the board is fitted to the part they leave
-  uncovered. The owner's own flow-canvas board sets the floor for how current it must feel; the
+  branches), so nothing but the roles' values changes. The bar is docked to the top edge of the
+  window and the two panels to its sides, each parted from the canvas by a hairline, and the board
+  is fitted to the space between them. The owner's own flow-canvas board sets the floor for how current it must feel; the
   controls, tooltip, popovers and their motion draw on the component entries of the owner's design
   reference (tab bar, tooltip group, floating nav, account menu, colour select) and its guides on
   avoiding generic design and on UX theory. The first look drew on the reference's print-document

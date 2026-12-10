@@ -1,4 +1,4 @@
-<!-- prototype-canvas 0.1.0 -->
+<!-- prototype-canvas 0.1.1 -->
 # prototype-canvas: the rules for a board
 
 You are a coding agent asked to write or change a prototype board. This folder is everything you

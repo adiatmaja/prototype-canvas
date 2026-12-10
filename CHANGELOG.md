@@ -3,6 +3,12 @@
 Versions follow [Semantic Versioning](https://semver.org/). The public interface is the attribute
 contract in [`kit/README.md`](kit/README.md); every change to it gets a line here.
 
+## 0.1.1 (2026-12-10)
+
+- The top bar and the two side panels are docked to the window's edges, parted from the canvas by
+  a hairline, instead of floating over it. The board is fitted to the space between them.
+- The attribute contract is unchanged.
+
 ## 0.1.0 (2026-12-10)
 
 The first release.
