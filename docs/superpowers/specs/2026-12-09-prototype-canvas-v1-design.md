@@ -33,7 +33,8 @@ Nothing is installed and nothing is generated.
 
 - Editing on the canvas, live collaboration, a server, tools an agent calls over a protocol.
 - Showing a real running app inside a frame.
-- A comment pinned to one element (comments are per screen).
+- A preview of a review on the board: a comment on one element, or its new text, goes to the agent
+  as a line, and the kit never writes it into the frame.
 - A back button that returns to whichever screen the viewer came from. A back control names one
   frame; a reserved value can be added later without breaking a board.
 - A sealed frame (a shadow root or an iframe for one screen). It can be added later without
@@ -224,7 +225,7 @@ Built by the kit around the board's frames; the board page holds none of it.
   Clicking a frame goes to it.
 - **Right panel**, for the selected frame: name, section, size and status; its note; its states;
   its numbered controls with what each does, where it goes and when it is disabled; the frames that
-  lead here; open questions; then the review box.
+  lead here; open questions; the comments on single elements; then the review box.
 - **The board**: drag or scroll to pan, Control and scroll to zoom, `+` and `-`, Shift+1 to fit
   everything, Shift+2 to fit the selection, Escape to deselect. Both panels can be resized.
 - **Layout and arrows**: as the draft does. A section is a row of frames in document order; a
@@ -284,19 +285,27 @@ and the demo board must list none. Both are part of the review of every version.
 
 ## The review
 
-For the selected frame the right panel has a comment box and an "Approve this screen" tick. What is
-typed stays in the browser, under a key that carries the board's own path, because pages opened
-from files share one storage. "Copy review" puts this on the clipboard:
+For the selected frame the right panel has a comment box and an "Approve this screen" tick, and
+"Comment on an element": the owner picks one element of the screen (pointer or arrow keys; a pick
+never fires the screen's own behaviour) and writes a comment on it, and for an element that holds
+only text, the text it should read. Each such pin is numbered on the screen. What is typed stays in
+the browser, under a key that carries the board's own path, because pages opened from files share
+one storage. "Copy review" puts this on the clipboard:
 
 ```text
 Review of "Tool Library: prototype" (board.html)
 - m-signin "Sign in": approved
 - m-browse "Browse tools": change. The filter should stay in view when the list scrolls.
+- m-ask "Ask to borrow": change
+  - button "Check the request" at `#m-ask > footer > button`: Make it as tall as the day buttons.
 ```
 
-The agent applies it: it sets `data-proto-status="approved"` on the approved frames and changes the
-others. A comment on a frame that is no longer on the board is listed at the end, marked as such.
-A comment or approval written before its frame's markup changed is held back from the text until
+An element line names the element by a CSS selector rooted at the frame and a quote of its text,
+as the W3C Web Annotation Data Model does (`docs/research/contract-and-versioning.md`); a
+`new text:` line under it carries a new wording. The agent applies it: it sets
+`data-proto-status="approved"` on the approved frames and changes the others, and an element line
+only on the element it names, changing nothing when the selector and quote do not find it. A comment on a frame that is no longer on the board is listed at the end, marked as such.
+A comment or approval written before its frame's markup changed, element comments included, is held back from the text until
 the owner confirms or clears it (a change of status or of whitespace alone does not count).
 "Clear review" empties it, held-back notes included. The kit's rules tell the agent what to do with a pasted review.
 

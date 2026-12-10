@@ -196,7 +196,12 @@ The owner reviews on the board and copies the result as text, in this form:
 ```text
 Review of "Tool Library: prototype" (board.html)
 - m-signin "Sign in": approved
+  - input at `#m-card`: Show the number pad on a phone.
 - m-browse "Browse tools": change. The filter should stay in view when the list scrolls.
+- m-ask "Ask to borrow": change
+  - button "Check the request" at `#m-ask > footer > button`: Make it as tall as the day buttons.
+  - p "Which day will you collect it?" at `#m-ask > div:nth-of-type(1) > div > div:nth-of-type(1) > p:nth-of-type(1)`
+    new text: Which day suits you?
 ```
 
 Apply it to the board:
@@ -213,9 +218,28 @@ Apply it to the board:
 
 A line may read `approved. <comment>`: set the status and also act on the comment.
 
+### A comment on one element
+
+An indented line under a screen's line is about one element of that screen, and only that element:
+
+- It reads `<tag> "<quote>" at `<selector>``, then `: <comment>` when the owner wrote one. The
+  quote is the element's `data-proto-label` or its text, cut at 40 characters with `…`; an element
+  with no text has no quote (`input at ...`).
+- Find the element with the selector, in the board's document: it matches that one element. Then
+  confirm it with the tag and the quote. The selector locates; the quote is the check.
+- Act on the comment for that element alone. Its screen's own comment, if any, is on the line above.
+- `new text: <wording>` on the next line means that element's text becomes exactly that wording.
+  Change nothing else about the element for it.
+- **If the selector matches nothing, or the element it matches does not fit the tag and the quote,
+  do not guess. Change nothing for that line, and tell the owner the element was not found.**
+
+A screen with element lines but no comment of its own reads `change`; an `approved` screen may also
+carry element lines. Lines under `Screens no longer on the board:` carry theirs the same way.
+
 The review holds only what the owner wrote about a screen as it is now. A comment or approval written
-before the frame's markup changed is held back: it is left out of the text and the count, and the
-board marks that screen until the owner confirms the note still applies or clears it. Changing
+before the frame's markup changed, element comments included, is held back: it is left out of the
+text and the count, and the board marks that screen until the owner confirms the note still applies
+or clears it. Changing
 `data-proto-status`, or only the whitespace, does not count as a change; a change made only in the
 stylesheet is not seen.
 
@@ -232,7 +256,6 @@ A link to a frame that does not exist opens the board in its normal first view.
 
 - Edit on the canvas, work live with others, or run a server.
 - Show a real running app inside a frame: a frame holds the markup you write in it.
-- Pin a comment to one element: comments belong to a screen.
 - Return from a screen to whichever one the viewer came from: a `back` control names one frame.
 - Seal a frame from the page's stylesheet: scope your selectors as above.
 - Export a frame as a picture, or check a board from the command line.

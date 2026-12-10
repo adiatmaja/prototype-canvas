@@ -64,8 +64,9 @@ folder can write a board.
 - **The check.** Each time a board opens it checks itself. The badge in the top bar shows the count
   and lists each fault. `window.protoCanvas.check()` returns the same list, so an agent that opens
   the board in a browser can read it without looking at the screen.
-- **The review.** Select a screen, type a comment or approve it, then press "Copy review". The text
-  names each screen as approved or as needing a change; paste it to the agent, which applies it.
+- **The review.** Select a screen, type a comment or approve it, or comment on one element of it,
+  then press "Copy review". The text names each screen as approved or as needing a change, with a
+  line per element under it; paste it to the agent, which applies it.
 
 ## Similar tools
 
