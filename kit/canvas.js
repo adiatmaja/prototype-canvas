@@ -603,6 +603,7 @@
   // the markup says; status comes from the file, and the browser's review only adds "Before you build".
   // Everything it reads of the screens is read here, through readBoard and fileText, never twice.
   function specText() {
+    if (!reading) return asFile(specText);
     const board = readBoard(), F = board.frames, ids = board.sections.flatMap(s => s.frames);
     const text = node => collapse(fileText(node));
     const errors = check().filter(f => f.level === 'error').length;
