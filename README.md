@@ -7,6 +7,9 @@ back to the agent as text. The file the agent writes is the file you open: a boa
 each button names its destination, and the canvas draws the map, plays it and reports its own
 mistakes. Nothing is installed and nothing is generated.
 
+It is free and nothing is metered: no account, seat, credit or call quota, so the agent can rewrite
+a board as many times as the work needs.
+
 ![The demo board: two rows of screens joined by arrows, a list of screens on the left, and one screen's notes, controls and comment box on the right](docs/demo.png)
 
 Plain HTML, CSS and JavaScript. No framework, no build step, no dependency, no network request.

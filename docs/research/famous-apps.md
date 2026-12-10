@@ -10,11 +10,17 @@ repeat it.
   motion and sharing by link. The kit wins on a narrower job: a coding agent writes the screens as
   real HTML, the owner signs each one off, and the result goes back as text, with no account, seat,
   server or quota.
-- **What the research changed**: "an agent can write it" is no longer a difference. As of this
-  fetch, Figma, Penpot, Miro, ProtoPie, Framer, Storybook, Stitch and Paper each list an MCP server
-  that lets a coding agent work on their canvas. Two more of the kit's ideas turned out to be
-  parity, not difference: Figma's Dev Mode already marks an approved design as changed when it is
-  modified, and Figma and Claude Design already hand a design to a coding agent.
+- **What the research changed**: "an agent can reach it" is no longer a difference, but "an agent
+  can use it freely" still is. As of this fetch, Figma, Penpot, Miro, ProtoPie, Framer, Storybook,
+  Stitch and Paper each list an MCP server that lets a coding agent work on their canvas, and the
+  big ones meter it: Figma's Starter plan and View or Collab seats get "up to 20 tool calls per
+  month", writing to the canvas needs a paid plan and a Full seat and "will eventually be a
+  usage-based paid feature", and Miro allows 500 MCP calls a day. The owner's own finding: that
+  allowance is not enough to prototype even one project, which is why the kit exists. The kit has
+  no seat, credit or call count, so the agent can rewrite a board as often as the work needs. Two
+  more of the kit's ideas turned out to be parity, not difference: Figma's Dev Mode already marks an
+  approved design as changed when it is modified, and Figma and Claude Design already hand a design
+  to a coding agent.
 - **What no fetched page describes**: a prototype that checks its own flow. The downloaded pages
   were searched for "lint", "validate", "broken", "dead end" and "unreachable"; the only hits were
   unrelated (a host check in Storybook, a feedback form in Figma's help centre).
