@@ -88,6 +88,19 @@ folder can write a board.
   element shows on the screen at once, so you see whether it fits; the file stays as it is until
   the agent applies the review.
 
+## What is in the repository
+
+```text
+kit/              the tool: copy this folder into a project
+  canvas.js       the canvas, the check and the review
+  canvas.css      its look, in a light and a dark theme
+  README.md       every attribute and rule, written for the agent
+  starter.html    an empty board to start from
+demo/             an invented tool library, and a broken board that shows every fault
+docs/             the design, the plan and the research behind the decisions
+CHANGELOG.md      every change to the contract, by version
+```
+
 ## Similar tools
 
 Several open tools put screens on a canvas for review with a coding agent; most appeared in 2026.
