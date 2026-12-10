@@ -216,6 +216,18 @@
     };
   })();
 
+  // The mark of an old entry, in the left panel and the inspector: a speech bubble holding "!", so
+  // it is told from the round status marks by its shape. With words it is read out; without, hidden.
+  function changedMark(words) {
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('class', 'proto-changed');
+    svg.setAttribute('viewBox', '0 0 12 12');
+    if (words) { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', words); } else svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = '<path d="M2.6 1.5h6.8A1.6 1.6 0 0 1 11 3.1v4.3A1.6 1.6 0 0 1 9.4 9H6.2L3.4 11.2V9h-.8A1.6 1.6 0 0 1 1 7.4V3.1a1.6 1.6 0 0 1 1.6-1.6z" fill="currentColor"/>'
+      + '<path d="M6 3.4v2.3" stroke="var(--proto-ground)" stroke-width="1.4" stroke-linecap="round"/><circle cx="6" cy="7.2" r=".8" fill="var(--proto-ground)"/>';
+    return svg;
+  }
+
   function reviewText() {
     let file = location.pathname.split('/').pop();
     try { file = decodeURIComponent(file); } catch { /* keep it as written */ }
@@ -1524,7 +1536,6 @@
       section.frames.forEach(id => {
         const row = rows[id] = make('button', 'proto-row');
         row.type = 'button';
-        row.title = F[id].name + ' (' + F[id].status + ')';
         row.append(statusMark(F[id].status), make('span', 'proto-left-name', F[id].name));
         row.addEventListener('click', () => ui.focus(id));
         screens.appendChild(row);
@@ -1567,10 +1578,21 @@
       const role = ui.mode() === 'play' ? ui.role() : null;
       pathRows.forEach(([path, row]) => { if (role != null && path.role === role) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current'); });
     }
+    // A screen that changed after its comment or approval was written carries a mark at the end of its row.
+    function changed() {
+      Object.keys(rows).forEach(id => {
+        const old = reviewStore.old(id), mark = rows[id].querySelector('.proto-changed');
+        if (old && !mark) rows[id].appendChild(changedMark('Changed since your review'));
+        else if (!old && mark) mark.remove();
+        rows[id].title = F[id].name + ' (' + F[id].status + (old ? '; changed since your review' : '') + ')';
+      });
+    }
     ui.on('select', follow);
     ui.on('mode', playing);
+    reviewStore.onChange(changed);
     follow(ui.selected());
     playing();
+    changed();
   }
 
 
@@ -1634,6 +1656,15 @@
       add(head, 'h1', 'proto-in-title', board.title || 'Untitled board');
       add(head, 'p', 'proto-in-lead', ids.length + (ids.length === 1 ? ' screen in ' : ' screens in ')
         + board.sections.length + (board.sections.length === 1 ? ' section' : ' sections'));
+      const changed = ids.filter(id => reviewStore.old(id));
+      if (changed.length) {
+        const el = block('Changed since your review', changed.length);
+        el.classList.add('proto-in-changed');
+        el.firstChild.prepend(changedMark());
+        add(el, 'p', 'proto-in-line', 'What you wrote on these screens is from before they changed, so it is left out of Copy review. Open each one to confirm or clear it.');
+        const list = add(el, 'ul', 'proto-in-ways');
+        changed.forEach(id => add(list, 'li').appendChild(jump(id)));
+      }
       const counts = add(block('Screens by status'), 'ul', 'proto-in-counts');
       STATUSES.forEach(status => {
         const li = add(counts, 'li');
@@ -1720,6 +1751,20 @@
       // selection and then only patched, so the caret never moves while the viewer types.
       const entry = reviewStore.get(id);
       const review = add(panel, 'section', 'proto-in-review');
+      // Written before the screen changed: shown as stored, held back until confirmed or cleared.
+      let held = null;
+      if (reviewStore.old(id)) {
+        held = add(review, 'div', 'proto-in-held');
+        const what = entry.comment.trim() && entry.approved ? 'This comment and approval are' : entry.approved ? 'This approval is' : 'This comment is';
+        const head = add(held, 'p', 'proto-in-held-head');
+        head.append(changedMark(), make('span', '', 'Written before this screen changed'));
+        add(held, 'p', 'proto-in-held-text', what + ' left out of Copy review until you confirm ' + (what.endsWith('are') ? 'them.' : 'it.'));
+        const actions = add(held, 'div', 'proto-in-held-actions');
+        const keep = add(actions, 'button', 'proto-button', 'Still applies'), drop = add(actions, 'button', 'proto-button proto-plain', 'Clear');
+        keep.type = drop.type = 'button';
+        keep.addEventListener('click', () => reviewStore.set(id, {}));
+        drop.addEventListener('click', () => reviewStore.set(id, { comment: '', approved: false }));
+      }
       const field = add(review, 'label', 'proto-in-field');
       add(field, 'span', 'proto-in-label', 'Comment for the agent');
       const box = add(field, 'textarea', 'proto-in-comment');
@@ -1733,7 +1778,7 @@
       tick.checked = entry.approved;
       tick.addEventListener('change', () => reviewStore.set(id, { approved: tick.checked }));
       approve.append('Approve this screen');
-      live = { id, box, tick, stateButtons };
+      live = { id, box, tick, stateButtons, held };
     }
 
     function render(id) {
@@ -1750,11 +1795,22 @@
       live.stateButtons.forEach(b => b.setAttribute('aria-pressed', String(b.textContent === now)));
     });
     // The review changed, here or from the top bar (Clear review). The text box is left alone while it is typed in.
+    // The overview's list of changed screens is redrawn; a held note goes once its entry is current
+    // or gone, and the focus it held moves to the comment box.
     reviewStore.onChange(() => {
-      if (!live) return;
+      if (!live) {
+        if (panel.querySelector('.proto-in-changed') || Object.keys(F).some(id => reviewStore.old(id))) render(ui.selected());
+        return;
+      }
       const entry = reviewStore.get(live.id);
       live.tick.checked = entry.approved;
       if (ui.root.activeElement !== live.box && live.box.value !== entry.comment) live.box.value = entry.comment;
+      if (live.held && !reviewStore.old(live.id)) {
+        const focused = live.held.contains(ui.root.activeElement);
+        live.held.remove();
+        live.held = null;
+        if (focused) live.box.focus();
+      }
     });
     render(ui.selected());
   }

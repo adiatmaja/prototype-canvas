@@ -222,6 +222,9 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-popover > .proto-quiet { display: block; padding: .4em 1em; }   /* a one-line note */
 .proto-quiet { color: var(--proto-ink-3); font-weight: 400; }
 .proto-status { flex: none; width: 1em; height: 1em; min-width: 12px; min-height: 12px; color: var(--proto-ink-2); }
+/* A comment or approval written before its screen changed: in the branch colour, which holds 3 on
+   the ground, a hovered row and the selected-row tint (5.42 / 4.75 / 4.56; dark 5.26 / 4.54 / 4.46). */
+.proto-changed { flex: none; width: 1em; height: 1em; min-width: 12px; min-height: 12px; color: var(--proto-branch); }
 /* Nothing the kit moves is needed to read the board. */
 @media (prefers-reduced-motion: reduce) {
   .proto-shell *, .proto-shell *::before, .proto-shell *::after { transition: none !important; animation: none !important; }
@@ -438,6 +441,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 }
 .proto-left .proto-heading + .proto-left-section { padding-top: .1em; }
 .proto-left .proto-left-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.proto-left .proto-row > .proto-changed { margin-left: auto; }   /* at the row's end, after the name */
 
 /* The legend is read, not pressed: plain lines. The marks of one group share a column, the status
    marks standing where the rows above have theirs. */
@@ -538,6 +542,23 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
   content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% + 1px); height: 1.6em;
   background: linear-gradient(to top, var(--proto-ground), transparent); pointer-events: none;
 }
+/* What was written before the screen changed: a note on a tint of the branch colour (8 % into the
+   ground) above the box it is about. On it: ink 16.04, ink-2 8.38, the mark 4.81, focus 4.89;
+   dark 13.92 / 8.59 / 4.84 / 5.21. Its buttons stand on the ground colour, so they read as buttons. */
+.proto-right .proto-in-held {
+  display: block; margin: 0 0 1em; padding: .7em .8em .75em; border-radius: .62em;
+  background: color-mix(in srgb, var(--proto-branch) 8%, var(--proto-ground));
+}
+.proto-right .proto-in-held-head { display: flex; align-items: center; gap: .5em; margin: 0; font-weight: 650; line-height: 1.3; }
+.proto-right .proto-in-held-text { margin: .3em 0 0; color: var(--proto-ink-2); line-height: 1.4; }
+.proto-right .proto-in-held-actions { display: flex; flex-wrap: wrap; gap: .4em; margin-top: .65em; }
+.proto-right .proto-in-held .proto-button { background: var(--proto-ground); }
+.proto-right .proto-in-held .proto-button:hover { background: var(--proto-fill); }
+.proto-right .proto-in-held .proto-button.proto-plain { background: none; }
+.proto-right .proto-in-held .proto-button.proto-plain:hover { background: var(--proto-ground); }
+/* The overview's list of screens that changed since the review: the mark leads its heading. */
+.proto-right .proto-in-changed > .proto-heading { display: flex; align-items: center; gap: .5em; }
+.proto-right .proto-in-changed > .proto-heading > .proto-quiet { margin-left: -.2em; }
 .proto-right .proto-in-field { display: block; }
 .proto-right .proto-in-review .proto-switch { white-space: normal; }   /* a narrow panel at the largest text */
 .proto-right .proto-in-comment {
