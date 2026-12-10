@@ -183,10 +183,53 @@
     });
   }
 
+  // A comment can name one element of a screen, as the W3C Web Annotation Data Model does: a CSS
+  // selector for the element, chosen inside the frame's own selection, and a quote of its text to
+  // confirm it by. The selector starts at the frame's id, or at the nearest element inside the
+  // frame with an id of its own, and walks down with ">"; it must match that one element and no
+  // other. The quote is a cue for the reader, cut as the check cuts what it describes.
+  const collapse = text => String(text || '').replace(/\s+/g, ' ').trim();
+  function quoteOf(el) {
+    const text = collapse(el.getAttribute(P + 'label') || el.textContent);
+    return text.length > 40 ? text.slice(0, 39) + '…' : text;
+  }
+  function selectorFor(el, frameEl) {
+    const only = s => { try { const all = document.querySelectorAll(s); return all.length === 1 && all[0] === el; } catch { return false; } };
+    const path = fromIds => {
+      const steps = [];
+      for (let e = el; e && e.parentElement; e = e.parentElement) {
+        if (e === frameEl || (fromIds && e.id && document.querySelectorAll('#' + CSS.escape(e.id)).length === 1)) {
+          steps.unshift('#' + CSS.escape(e.id));
+          return steps.join(' > ');
+        }
+        const same = [...e.parentElement.children].filter(c => c.localName === e.localName && c.namespaceURI === e.namespaceURI);
+        steps.unshift(same.length > 1 ? e.localName + ':nth-of-type(' + (same.indexOf(e) + 1) + ')' : e.localName);
+      }
+      return null;
+    };
+    if (el === frameEl || !frameEl.contains(el)) return null;
+    return [path(true), path(false)].find(s => s && only(s)) || null;
+  }
+  // The element a stored pin names, or null when the selector no longer matches one element inside
+  // the frame, or matches one whose quote is not the one stored.
+  function pinTarget(pin, frameEl) {
+    let all = [];
+    try { all = document.querySelectorAll(pin.selector); } catch { return null; }
+    const el = all.length === 1 ? all[0] : null;
+    return el && el !== frameEl && frameEl.contains(el) && el.localName === pin.tag && quoteOf(el) === pin.quote ? el : null;
+  }
+  // The pins worth keeping: one with neither a comment nor a wording is dropped, and nothing but
+  // the five fields is kept, whatever the storage held.
+  const keptPins = pins => (Array.isArray(pins) ? pins : [])
+    .filter(p => p && typeof p.selector === 'string' && (collapse(p.comment) || collapse(p.wording)))
+    .map(p => ({ selector: p.selector, tag: String(p.tag || ''), quote: String(p.quote || ''), comment: String(p.comment || ''), wording: String(p.wording || '') }));
+
   // Pages opened from files share one storage, so the key carries the board's own path. An entry is
-  // { comment, approved, mark }: mark is the screen's print when the owner last touched the entry.
-  // An entry is old when its screen has changed since; one with no mark (kit 0.1) is current. Old
-  // is worked out, never stored, so it lasts across reloads until the owner confirms or clears it.
+  // { comment, approved, mark, pins }: mark is the screen's print when the owner last touched the
+  // entry; pins are its comments on single elements, each { selector, tag, quote, comment, wording }.
+  // An entry is old when its screen has changed since; one with no mark (kit 0.1) is current, and
+  // one with no pins (kit 0.1 and 0.2) has none. Old is worked out, never stored, so it lasts
+  // across reloads until the owner confirms or clears it.
   const reviewStore = (() => {
     const KEY = 'proto-canvas:review:' + location.pathname;
     const listeners = [];
@@ -198,11 +241,13 @@
       listeners.forEach(fn => fn());
     };
     return {
-      get: id => ({ comment: '', approved: false, ...memory[id] }),
+      get: id => { const entry = { comment: '', approved: false, ...memory[id] }; entry.pins = keptPins(entry.pins); return entry; },
       // Every call is the owner touching the entry, so it is stamped with the screen as it is now.
+      // A patch without pins keeps the stored ones; an entry lives while it holds anything at all.
       set(id, patch) {
         const entry = { comment: '', approved: false, ...memory[id], ...patch };
-        if (entry.comment.trim() || entry.approved) memory[id] = { comment: entry.comment, approved: !!entry.approved, mark: prints.get(id) || entry.mark };
+        const pins = keptPins(entry.pins);
+        if (entry.comment.trim() || entry.approved || pins.length) memory[id] = { comment: entry.comment, approved: !!entry.approved, mark: prints.get(id) || entry.mark, pins };
         else delete memory[id];
         save();
       },
@@ -232,9 +277,16 @@
     let file = location.pathname.split('/').pop();
     try { file = decodeURIComponent(file); } catch { /* keep it as written */ }
     const entries = reviewStore.all();
+    // A screen's line, then one line under it per element, and the element's new wording under that.
+    const pinLine = p => {
+      const comment = collapse(p.comment), wording = collapse(p.wording);
+      return '  - ' + p.tag + (p.quote ? ' "' + p.quote + '"' : '') + ' at `' + p.selector + '`' + (comment ? ': ' + comment : '')
+        + (wording ? '\n    new text: ' + wording : '');
+    };
     const line = (head, entry) => {
       const comment = (entry.comment || '').replace(/\r?\n/g, ' ').trim();
-      return '- ' + head + ': ' + (entry.approved ? 'approved' : 'change') + (comment ? '. ' + comment : '');
+      return ['- ' + head + ': ' + (entry.approved ? 'approved' : 'change') + (comment ? '. ' + comment : '')]
+        .concat(keptPins(entry.pins).map(pinLine)).join('\n');
     };
     const lines = ['Review of "' + document.title + '" (' + file + ')'];
     const named = new Set();
