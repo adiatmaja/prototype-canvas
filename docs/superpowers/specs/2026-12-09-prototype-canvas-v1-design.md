@@ -271,6 +271,11 @@ Errors:
 
 Warnings:
 - a frame that no arrow reaches and no path starts on
+- a frame that arrows reach, but no path can get to from its start (for example two frames that
+  lead only to each other)
+- a frame with no control that leads to another frame (a control that only changes its own state
+  does not count)
+- an `approved` or `built` frame that still holds a `data-proto-question`
 - content in the page that is outside every frame (it is not shown)
 
 The check owes no automated test and the repository takes no test runner. Instead

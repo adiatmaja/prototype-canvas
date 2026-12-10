@@ -107,6 +107,9 @@ Every frame needs an `id` and a `data-proto-name`.
 | `data-proto-needs-input="#field-id"` | Disabled until that field holds text |
 | `data-proto-off-when="wrong"` | Disabled in those states |
 
+A screen where a path ends still gets a control that leads back, as a real app would: the check
+reports a screen with no way out.
+
 ### Helpers inside a frame
 
 | Markup | Meaning |
@@ -160,7 +163,7 @@ Two levels:
 | Level | Meaning | What to do |
 |---|---|---|
 | `error` | The board is wrong: a click or an arrow would go nowhere, an id is missing or repeated, an attribute is misspelled | Correct it. **A board is not done while it lists an error** |
-| `warning` | Probably a slip: a frame nothing reaches, or content outside every frame (it is not shown) | Correct it, or be sure it is meant |
+| `warning` | Probably a slip: a frame nothing reaches or with no way out, an open question on a settled screen, or content outside every frame (it is not shown) | Correct it, or be sure it is meant |
 
 The errors the check finds:
 
@@ -177,6 +180,11 @@ The errors the check finds:
 The warnings:
 
 - a frame that no arrow reaches and no path starts on
+- a frame that arrows reach, but no path can get to from its start (for example two frames that
+  lead only to each other)
+- a frame with no control that leads to another frame (a control that only changes its own state
+  does not count)
+- an `approved` or `built` frame that still holds a `data-proto-question`
 - content in the page that is outside every frame (it is not shown)
 
 The top bar also shows the count; clicking it lists the faults and goes to each one.
