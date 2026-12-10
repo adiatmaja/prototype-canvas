@@ -227,6 +227,9 @@ An indented line under a screen's line is about one element of that screen, and 
   with no text has no quote (`input at ...`).
 - Find the element with the selector, in the board's document: it matches that one element. Then
   confirm it with the tag and the quote. The selector locates; the quote is the check.
+- **Find every element the review names before you change anything.** The selectors describe the
+  board as the owner saw it; an edit that adds or removes an element can make a later selector
+  point at a different one.
 - Act on the comment for that element alone. Its screen's own comment, if any, is on the line above.
 - `new text: <wording>` on the next line means that element's text becomes exactly that wording.
   Change nothing else about the element for it.
