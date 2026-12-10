@@ -24,6 +24,16 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
 - Every selector the kit computes or resolves, every quote, `check()` and `review()` read the file:
   the preview's nodes are put back for the read and shown again in the same step.
 - The attribute names, `window.protoCanvas` and the shape of a fault are unchanged.
+- A build spec: one Markdown text that hands the approved screens to the agent that builds the real
+  app. `protoCanvas.spec()` returns it. It lists what to build, what is already built and what is
+  not agreed yet, the play paths, and every screen with its note, states, controls and open
+  questions; each control's outcomes read as given / when / then. Its headings are part of the
+  contract, written in `kit/README.md`.
+- Status in the spec comes from the file. "Before you build" names the check's errors and each
+  screen where the owner's review in the browser disagrees with the file; a held-back entry does
+  not count. Every screen text in it is the file's, never a new text previewed on the canvas.
+- The attribute names, the shape of a fault, the stored entry and the format of the review text are
+  unchanged.
 
 ## 0.4.1 (2026-12-10)
 

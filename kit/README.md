@@ -136,7 +136,8 @@ goes. It changes nothing else, and never the file.
 ### In the page's script
 
 `window.protoCanvas` has `version`, `check()` (the list of faults, each with its level, frame id
-and message) and `review()` (the review as text). Nothing else is public.
+and message), `review()` (the review as text) and `spec()` (the build spec as text, see below).
+Nothing else is public.
 
 ## The screens' own stylesheet
 
@@ -265,6 +266,39 @@ text and the count, and the board marks that screen until the owner confirms the
 or clears it. Changing
 `data-proto-status`, or only the whitespace, does not count as a change; a change made only in the
 stylesheet is not seen.
+
+## When the owner pastes a build spec
+
+Once screens are approved, the owner copies a build spec from the board (Copy build spec, in the
+panel shown when no screen is selected) and hands it to the agent that builds the real app. It is
+Markdown. It says what to build and how the screens connect; the board's file stays the reference
+for layout, wording and look. It says only what the board's markup says.
+
+These headings are stable, in this order:
+
+| Heading | Holds |
+|---|---|
+| `# Build spec: "<board title>" (<file>)` | The board it was copied from |
+| `## Before you build` | Only when there is something to resolve: the check's error count, and each screen where the owner's review in the browser disagrees with the file (approved there while the file says `design`, or a comment asking for a change). A review held back because its screen changed is not counted |
+| `## Scope` | Three lines: `To build (approved)`, `Already built`, and `Not agreed yet (design), do not build`, each a list of `<id> "<name>"`, or `none` |
+| `## Paths` | One `### <role>: <caption>` per play path, with the screen it starts on |
+| `## Screens` | One `### <id> "<name>"` per screen, in board order, whatever its status |
+
+Under each screen: its section, size and status (from `data-proto-status`), its note, its states,
+its controls and its open questions. Each control's outcomes are written as given / when / then:
+`Given` only where the board states a condition (an option chosen, a field to fill, a state in which
+the control is disabled). A destination that is not a frame reads `<what the markup says> (not on
+this board)`.
+
+Build from it:
+
+1. **Resolve "Before you build" first.** Correct the board's errors; ask the owner for the review
+   and apply it (see above); then ask for a new build spec.
+2. Build the screens listed under `To build`, as the board's file shows them.
+3. **Do not build a screen listed as not agreed yet.** Every screen is listed under `## Screens` so
+   that you can see where an approved one leads.
+4. Where the spec and the board's file disagree, or the spec leaves something open, ask the owner
+   rather than guess.
 
 ## Links
 

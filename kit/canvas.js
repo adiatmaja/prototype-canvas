@@ -599,6 +599,105 @@
     return { title: document.title, sections, frames, controls, paths, incoming };
   }
 
+  // The build spec: the board as Markdown, for the agent that builds the real app. It says only what
+  // the markup says; status comes from the file, and the browser's review only adds "Before you build".
+  // Everything it reads of the screens is read here, through readBoard and fileText, never twice.
+  function specText() {
+    const board = readBoard(), F = board.frames, ids = board.sections.flatMap(s => s.frames);
+    const text = node => collapse(fileText(node));
+    const errors = check().filter(f => f.level === 'error').length;
+    const steps = location.pathname.split('/');
+    let file = steps.pop() || steps.pop() + '/';
+    try { file = decodeURIComponent(file); } catch { /* keep it as written */ }
+
+    const named = id => id + ' "' + collapse(F[id].name) + '"';
+    const list = want => ids.filter(id => F[id].status === want).map(named).join(', ') || 'none';
+    const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+    const target = (d, own) => d.frame === own ? (d.state ? 'this screen shows its state "' + d.state + '"' : 'this screen stays as it is')
+      : (F[d.frame] ? named(d.frame) : (d.frame || '') + (d.state ? '@' + d.state : '') + ' (not on this board)')
+        + ' opens' + (F[d.frame] && d.state ? ' in its state "' + d.state + '"' : '');
+
+    const out = ['# Build spec: "' + collapse(board.title) + '" (' + file + ')', '',
+      'Build the screens listed under "To build", as the board shows them. The board\'s file is the reference '
+      + 'for layout, wording and look; this text says what to build and how the screens connect. Every screen '
+      + 'is listed under "Screens", whatever its status, so you can see where each one leads.'];
+
+    const before = [];
+    if (errors) before.push('- The board\'s check lists ' + plural(errors, 'error') + '. Fix the board first.');
+    const stored = reviewStore.all();
+    ids.forEach(id => {
+      const entry = stored[id] && reviewStore.get(id);
+      if (!entry || reviewStore.old(id)) return;
+      const says = [];
+      if (entry.approved && F[id].status === 'design') says.push('approved in the review, but the board\'s file still says design');
+      const comment = collapse(entry.comment) ? 1 : 0, pins = entry.pins.length;
+      if (comment || pins) says.push('the review on the board asks for a change ('
+        + [comment ? 'a comment on the screen' : '', pins ? plural(pins, 'comment') + ' on its elements' : ''].filter(Boolean).join(', ') + ')');
+      if (says.length) before.push('- ' + named(id) + ': ' + says.join('; ') + '.');
+    });
+    if (before.length > (errors ? 1 : 0)) before.push('- These come from the owner\'s review in the browser, which this text does not hold. '
+      + 'Ask the owner to copy the review (Copy review on the board) and apply it, then ask for a new build spec.');
+    if (before.length) out.push('', '## Before you build', ...before);
+
+    out.push('', '## Scope', '- To build (approved): ' + list('approved'), '- Already built: ' + list('built'),
+      '- Not agreed yet (design), do not build: ' + list('design'));
+
+    out.push('', '## Paths');
+    board.paths.forEach(p => {
+      out.push('', '### ' + (collapse(p.role) || 'A path with no name') + (collapse(p.caption) ? ': ' + collapse(p.caption) : ''),
+        p.start ? 'Starts on ' + (F[p.start] ? named(p.start) : p.start + ' (not on this board)') + '.' : 'Starts on no screen: its link names none.');
+    });
+    if (!board.paths.length) out.push('', 'The board has no play path.');
+
+    out.push('', '## Screens');
+    ids.forEach(id => {
+      const f = F[id], el = f.el, note = el.querySelector(':scope > template' + sel('note'));
+      out.push('', '### ' + named(id), 'Section: ' + collapse(f.section) + ' · Size: ' + f.size[0] + ' × ' + f.size[1] + ' · Status: ' + f.status);
+      if (f.below) out.push('A side screen, placed under ' + (F[f.below] ? named(f.below) : f.below + ' (not on this board)') + '.');
+      if (el.querySelector(sel('shot'))) out.push('On the board this screen is a picture, not markup.');
+      const noteText = note ? collapse([...note.content.childNodes].map(fileText).join('')) : '';
+      if (noteText) out.push('', noteText);
+      if (f.states.length) out.push('', 'States: ' + f.states.join(', '));
+
+      // An option with a destination replaces a waiting control's own when it is chosen.
+      const options = [...el.querySelectorAll(sel('option'))].map(o => ({
+        words: collapse(attr(o, 'label')) || text(o), outcomes: parseDestinations(attr(o, 'option'), id),
+      })).filter(o => o.outcomes.length);
+      const controls = board.controls[id];
+      if (controls.length) out.push('', 'Controls:');
+      controls.forEach(c => {
+        const own = c.outcomes.filter(o => o.from === 'control'), lines = [];
+        const shown = c.el.closest(sel('when'));
+        if (shown && el.contains(shown)) lines.push('Shown only in the state ' + (attr(shown, 'when') || '').split(/\s+/).filter(Boolean).map(s => '"' + s + '"').join(' or ') + '.');
+        const waits = c.el.hasAttribute(P + 'needs-choice');
+        if (waits) {
+          const n = parseInt(attr(c.el, 'needs-choice'), 10) || 1;
+          lines.push(n === 1 ? 'Given no option is chosen, it is disabled.' : 'Given fewer than ' + n + ' groups of options have a choice, it is disabled.');
+        }
+        if (attr(c.el, 'needs-input')) lines.push('Given the field `' + attr(c.el, 'needs-input') + '` is empty, it is disabled.');
+        const off = (attr(c.el, 'off-when') || '').split(/\s+/).filter(Boolean);
+        if (off.length) lines.push('Given this screen is in its state ' + off.map(s => '"' + s + '"').join(' or ') + ', it is disabled.');
+        if (collapse(c.requires)) lines.push('The board says when it is disabled: ' + collapse(c.requires));
+        const fromOptions = waits ? options : [];
+        fromOptions.forEach(o => o.outcomes.forEach(d => lines.push('Given "' + o.words + '" is chosen, when pressed, then ' + target(d, id) + '.')));
+        own.forEach((d, i) => lines.push((i ? 'Or, when pressed' : fromOptions.length ? 'Otherwise, when pressed' : 'When pressed') + ', then ' + target(d, id)
+          + (i || d.frame === id ? '' : d.kind === 'back' ? ' (a way back)' : d.kind === 'branch' ? ' (a branch off the main line)' : '') + '.'));
+        if (!own.length) lines.push(fromOptions.length ? 'Otherwise it leads to no other screen on the board.' : 'It leads to no other screen on the board.');
+        out.push('- `' + c.el.localName + '`' + (collapse(c.label) ? ' "' + collapse(c.label) + '"' : '') + (c.number ? ' (number ' + c.number + ' on the board)' : '')
+          + (collapse(c.action) ? ': ' + collapse(c.action) : ''), ...lines.map(l => '  - ' + l));
+      });
+      if (options.length && !controls.some(c => c.el.hasAttribute(P + 'needs-choice'))) {
+        out.push('', 'Options with a destination, though no control on this screen waits for a choice:');
+        options.forEach(o => o.outcomes.forEach(d => out.push('- "' + o.words + '": when chosen, ' + target(d, id) + '.')));
+      }
+      if (f.questions.length) {
+        out.push('', 'Open questions:');
+        f.questions.forEach(q => out.push('- ' + collapse(q.text) + (q.el === el ? '' : ' (on `' + q.el.localName + '` "' + quoteOf(q.el) + '")')));
+      }
+    });
+    return out.join('\n') + '\n';
+  }
+
   // The status of a frame as a mark that never relies on colour: an open ring (design), a ring
   // with a tick (approved), a filled disc (built).
   function statusMark(status) {
@@ -2374,7 +2473,7 @@
   // ==========================================================================
   function start() {
     takePrints();
-    window.protoCanvas = { version: VERSION, check, review: reviewText };
+    window.protoCanvas = { version: VERSION, check, review: reviewText, spec: specText };
     check().forEach(f => console[f.level === 'error' ? 'error' : 'warn'](
       'prototype-canvas: ' + (f.frame ? f.frame + ': ' : '') + f.message));
     const frames = [...document.querySelectorAll('[' + P + 'frame]')];
