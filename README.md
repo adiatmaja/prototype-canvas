@@ -87,6 +87,11 @@ folder can write a board.
   line per element under it; paste it to the agent, which applies it. A new text, a removed
   element or an element moved among its siblings shows on the screen at once, so you see the
   result; the file stays as it is until the agent applies the review.
+- **The build spec.** Once screens are approved, press "Copy build spec" in the panel shown when no
+  screen is selected, and paste it to the agent that builds the real app. It is Markdown: what to
+  build, what is already built and what is not agreed yet, and how the screens connect. The
+  board's file stays the reference for layout, wording and look. `window.protoCanvas.spec()`
+  returns the same text.
 
 ## What is in the repository
 

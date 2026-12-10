@@ -194,7 +194,8 @@ itself never restyles a screen.
 **In the page's script**
 
 `window.protoCanvas` has `version`, `check()` (the list of faults, each with its level, frame id and
-message) and `review()` (the review as text). Nothing else is public.
+message), `review()` (the review as text) and `spec()` (the build spec as text). Nothing else is
+public.
 
 **Rules for a screen's own stylesheet**, stated in the kit's rules: size against the frame with
 `cqh`, `cqw` and `@container`, never `vh`, `vw` or `@media`; a fixed overlay fills its frame.
@@ -317,12 +318,29 @@ A comment or approval written before its frame's markup changed, element comment
 the owner confirms or clears it (a change of status or of whitespace alone does not count).
 "Clear review" empties it, held-back notes included. The kit's rules tell the agent what to do with a pasted review.
 
+## The build spec
+
+Once screens are approved, the board hands them to the agent that builds the real app as one
+Markdown text: "Copy build spec" in the board overview (the right panel with no screen selected),
+or `protoCanvas.spec()`. Markdown because it is the format agents are given their instructions in;
+each control's outcomes read as given / when / then, with `Given` only where the markup states a
+condition (`docs/research/contract-and-versioning.md`). Its headings are part of the contract:
+`# Build spec:`, `## Before you build` (only when there is something to resolve), `## Scope` with
+three groups (to build, already built, not agreed yet), `## Paths` and `## Screens`, one
+`### <id> "<name>"` per screen in board order, whatever its status.
+
+It says only what the markup says. Status comes from the file; the review in the browser only adds
+a "Before you build" line for each screen where it disagrees with the file (approved there while the
+file says design, or a comment asking for a change), held-back entries left out, beside the check's
+error count. Every screen text is the file's, never a previewed new text. The board's file stays the
+reference for layout, wording and look.
+
 ## What the repository holds
 
 | Path | Holds |
 |---|---|
 | `kit/canvas.js`, `kit/canvas.css` | The canvas. The first line of each carries the version |
-| `kit/README.md` | The rules: every attribute, a worked example, the stylesheet rules, how to read the check, what to do with a review. Written for an agent first |
+| `kit/README.md` | The rules: every attribute, a worked example, the stylesheet rules, how to read the check, what to do with a review or a build spec. Written for an agent first |
 | `kit/starter.html` | A blank board with one section, two frames and one path, to copy |
 | `demo/` | The demo board and its stylesheet, and `faults.html`, the board that shows the check at work |
 | `README.md` | What the tool is, the demo, how a project takes it, the similar tools and the difference, the limits |
