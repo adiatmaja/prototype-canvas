@@ -165,7 +165,28 @@
   // ==========================================================================
   // 3. Review
   // ==========================================================================
-  // Pages opened from files share one storage, so the key carries the board's own path.
+  // A comment or approval belongs to the screen as it was when the owner wrote it. Each frame's
+  // markup is hashed once, at start (section 9), before the kit writes into any frame: the status
+  // the agent sets after a review and the whitespace do not count, and nothing is hashed again.
+  const prints = new Map();
+  function fingerprint(el) {
+    const copy = el.cloneNode(true);
+    copy.removeAttribute(P + 'status');
+    const text = copy.outerHTML.replace(/\s+/g, ' ');
+    let hash = 0x811c9dc5;   // FNV-1a, 32 bits
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+    return (hash >>> 0).toString(16).padStart(8, '0');
+  }
+  function takePrints() {   // the frames the panels list: inside a section, the first with its id
+    document.querySelectorAll('[' + P + 'section] [' + P + 'frame]').forEach(el => {
+      if (el.id && !prints.has(el.id)) prints.set(el.id, fingerprint(el));
+    });
+  }
+
+  // Pages opened from files share one storage, so the key carries the board's own path. An entry is
+  // { comment, approved, mark }: mark is the screen's print when the owner last touched the entry.
+  // An entry is old when its screen has changed since; one with no mark (kit 0.1) is current. Old
+  // is worked out, never stored, so it lasts across reloads until the owner confirms or clears it.
   const reviewStore = (() => {
     const KEY = 'proto-canvas:review:' + location.pathname;
     const listeners = [];
@@ -178,11 +199,16 @@
     };
     return {
       get: id => ({ comment: '', approved: false, ...memory[id] }),
+      // Every call is the owner touching the entry, so it is stamped with the screen as it is now.
       set(id, patch) {
         const entry = { comment: '', approved: false, ...memory[id], ...patch };
-        if (entry.comment.trim() || entry.approved) memory[id] = { comment: entry.comment, approved: !!entry.approved };
+        if (entry.comment.trim() || entry.approved) memory[id] = { comment: entry.comment, approved: !!entry.approved, mark: prints.get(id) || entry.mark };
         else delete memory[id];
         save();
+      },
+      old(id) {
+        const entry = memory[id];
+        return !!(entry && entry.mark && prints.has(id) && entry.mark !== prints.get(id));
       },
       all: () => JSON.parse(JSON.stringify(memory)),
       clear() { memory = {}; save(); },
@@ -204,7 +230,7 @@
       const id = el.hasAttribute(P + 'frame') && el.id;
       if (!id || named.has(id)) return;
       named.add(id);
-      if (entries[id]) lines.push(line(id + ' "' + (el.getAttribute(P + 'name') || '') + '"', entries[id]));
+      if (entries[id] && !reviewStore.old(id)) lines.push(line(id + ' "' + (el.getAttribute(P + 'name') || '') + '"', entries[id]));
     });
     const gone = Object.keys(entries).filter(id => !named.has(id));
     if (gone.length) lines.push('Screens no longer on the board:', ...gone.map(id => line(id, entries[id])));
@@ -1391,12 +1417,15 @@
     copyButton.append(copyWords, copyCount);
     const COPY_HINT = 'Copy every comment and approval as text, to hand back to whoever builds the board';
     const clearButton = button('Clear review', 'proto-plain');
-    const reviewed = () => Object.keys(reviewStore.all()).length;
+    // Copy counts what goes into the text; Clear counts everything it removes, held back or not.
+    const stored = () => Object.keys(reviewStore.all());
+    const reviewed = () => stored().filter(id => !reviewStore.old(id)).length;
     function syncReview() {
-      const n = reviewed();
+      const n = reviewed(), held = stored().length - n;
       copyCount.textContent = '(' + n + ')';
-      hint(copyButton, COPY_HINT + ' (' + count(n, 'screen') + ' with a comment or an approval)');
-      clearButton.disabled = !n;
+      hint(copyButton, COPY_HINT + ' (' + count(n, 'screen') + ' with a comment or an approval'
+        + (held ? '; ' + count(held, 'screen') + ' changed since and held back' : '') + ')');
+      clearButton.disabled = !stored().length;
     }
     reviewStore.onChange(syncReview);
 
@@ -1427,7 +1456,7 @@
     clearButton.addEventListener('click', () => {
       const box = make('div', 'proto-top-ask'), actions = make('div', 'proto-top-actions');
       const keep = button('Keep the review'), go = button('Clear the review', 'proto-strong');
-      box.append(make('div', 'proto-heading', 'Clear the review of ' + count(reviewed(), 'screen') + '?'),
+      box.append(make('div', 'proto-heading', 'Clear the review of ' + count(stored().length, 'screen') + '?'),
         make('p', 'proto-top-text', 'Every comment and approval typed on this board is removed. This cannot be undone.'), actions);
       actions.append(keep, go);
       const open = popover(clearButton, box);
@@ -1735,6 +1764,7 @@
   // 9. Start
   // ==========================================================================
   function start() {
+    takePrints();
     window.protoCanvas = { version: VERSION, check, review: reviewText };
     check().forEach(f => console[f.level === 'error' ? 'error' : 'warn'](
       'prototype-canvas: ' + (f.frame ? f.frame + ': ' : '') + f.message));
