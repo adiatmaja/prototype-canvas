@@ -543,7 +543,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
   background: linear-gradient(to top, var(--proto-ground), transparent); pointer-events: none;
 }
 /* What was written before the screen changed: a note on a tint of the branch colour (8 % into the
-   ground) above the box it is about. On it: ink 16.04, ink-2 8.38, the mark 4.81, focus 4.89;
+   ground) above the box it is about. On it: ink 16.04, ink-2 8.38, the branch glyph 4.81, focus 4.89;
    dark 13.92 / 8.59 / 4.84 / 5.21. Its buttons stand on the ground colour, so they read as buttons. */
 .proto-right .proto-in-held {
   display: block; margin: 0 0 1em; padding: .7em .8em .75em; border-radius: .62em;
