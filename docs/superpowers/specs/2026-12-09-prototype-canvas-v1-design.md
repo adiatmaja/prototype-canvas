@@ -227,7 +227,8 @@ Built by the kit around the board's frames; the board page holds none of it.
   Clicking a frame goes to it.
 - **Right panel**, for the selected frame: name, section, size and status; its note; its states;
   its numbered controls with what each does, where it goes and when it is disabled; the frames that
-  lead here; open questions; the comments on single elements; then the review box.
+  lead here; open questions; the comments on single elements; then the review box. With no frame
+  selected: the board's name, its screens by status, and "Copy build spec".
 - **The board**: drag or scroll to pan, Control and scroll to zoom, `+` and `-`, Shift+1 to fit
   everything, Shift+2 to fit the selection, Escape to deselect. Both panels can be resized.
 - **Layout and arrows**: as the draft does. A section is a row of frames in document order; a

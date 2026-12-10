@@ -25,7 +25,8 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
   the preview's nodes are put back for the read and shown again in the same step.
 - The attribute names, `window.protoCanvas` and the shape of a fault are unchanged.
 - A build spec: one Markdown text that hands the approved screens to the agent that builds the real
-  app. `protoCanvas.spec()` returns it. It lists what to build, what is already built and what is
+  app. "Copy build spec", in the panel shown when no screen is selected, puts it on the clipboard;
+  `protoCanvas.spec()` returns it. It lists what to build, what is already built and what is
   not agreed yet, the play paths, and every screen with its note, states, controls and open
   questions; each control's outcomes read as given / when / then. Its headings are part of the
   contract, written in `kit/README.md`.

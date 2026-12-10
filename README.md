@@ -97,7 +97,7 @@ folder can write a board.
 
 ```text
 kit/              the tool: copy this folder into a project
-  canvas.js       the canvas, the check and the review
+  canvas.js       the canvas, the check, the review and the build spec
   canvas.css      its look, in a light and a dark theme
   README.md       every attribute and rule, written for the agent
   starter.html    an empty board to start from
