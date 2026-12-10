@@ -63,11 +63,20 @@ Point the agent at `kit/README.md`; the rules travel with the kit, so an agent t
 folder can write a board.
 
 ```text
-  the agent writes         you open it            you review it            the agent applies
-  the board         --->   in a browser    --->   and press         --->   the pasted review
-  (one HTML page)          (map, play, check)     "Copy review"            to the same file
-        ^                                                                         |
-        +-------------------------- you open it again ----------------------------+
+  ┌───────────────────┐     ┌───────────────────┐     ┌───────────────────┐
+  │  The agent writes │     │  You open it      │     │  You review it    │
+  │  the board        │────▶│  in a browser     │────▶│  and press        │
+  │  (one HTML page)  │     │  (map, play,      │     │  "Copy review"    │
+  │                   │     │   check)          │     │                   │
+  └───────────────────┘     └───────────────────┘     └─────────┬─────────┘
+            ▲                                                   │
+            │                                          the review, as text
+            │                                                   │
+            │               ┌───────────────────┐               │
+            │               │  The agent        │               │
+            └───────────────│  applies it to    │◀──────────────┘
+                            │  the same file    │
+                            └───────────────────┘
 ```
 
 - **The check.** Each time a board opens it checks itself. The badge in the top bar shows the count
