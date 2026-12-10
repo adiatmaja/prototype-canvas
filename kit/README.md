@@ -1,4 +1,4 @@
-<!-- prototype-canvas 0.3.0 -->
+<!-- prototype-canvas 0.4.0 -->
 # prototype-canvas: the rules for a board
 
 You are a coding agent asked to write or change a prototype board. This folder is everything you
@@ -127,7 +127,10 @@ reports a screen with no way out.
 | On `<html>` | `data-proto-theme="light"` or `"dark"` | The theme in use. A board's stylesheet may read it; the kit itself never restyles a screen |
 
 Never write these three yourself. Inside a frame the kit also sets `hidden` (per state and per tab),
-`disabled` (a control that is waiting) and `aria-selected` (a tab), and nothing else.
+`disabled` (a control that is waiting) and `aria-selected` (a tab). While its Markers switch is on,
+it also shows a new text the owner typed (see the review below) in place of that element's own
+text, and puts the element's own nodes back when the new text goes. It changes nothing else, and
+never the file.
 
 ### In the page's script
 
@@ -232,7 +235,9 @@ An indented line under a screen's line is about one element of that screen, and 
   point at a different one.
 - Act on the comment for that element alone. Its screen's own comment, if any, is on the line above.
 - `new text: <wording>` on the next line means that element's text becomes exactly that wording.
-  Change nothing else about the element for it.
+  Change nothing else about the element for it. The owner may have seen the new text on the screen
+  already: the board previews it in their browser while they type. The file still holds the old
+  text until you edit it, and a board you open yourself shows the file.
 - **If the selector matches nothing, or the element it matches does not fit the tag and the quote,
   do not guess. Change nothing for that line, and tell the owner the element was not found.**
 

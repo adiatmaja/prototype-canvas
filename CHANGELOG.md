@@ -3,6 +3,19 @@
 Versions follow [Semantic Versioning](https://semver.org/). The public interface is the attribute
 contract in [`kit/README.md`](kit/README.md); every change to it gets a line here.
 
+## 0.4.0 (2026-12-10)
+
+- A new text the owner types for an element shows on the screen in place of the element's own
+  text, at once, on every screen of the board and in play, so the owner sees whether it fits or
+  wraps. It follows the Markers switch: with Markers off the screens are exactly as the file has
+  them, and the comment block says why a new text does not show. An entry held back after its
+  screen changed shows none.
+- The file is never changed: the agent still makes a new text real from its `new text:` line. The
+  element's own nodes are kept and put back, so the frame's markup returns as it was, and every
+  quote the kit stores and every fault the check reports reads the file's text, not the preview.
+- The attribute names, `window.protoCanvas`, the shape of a fault, the stored entry and the format
+  of the review text are unchanged.
+
 ## 0.3.0 (2026-12-10)
 
 - The owner can comment on one element of a screen: "Comment on an element" in the inspector picks

@@ -33,8 +33,9 @@ Nothing is installed and nothing is generated.
 
 - Editing on the canvas, live collaboration, a server, tools an agent calls over a protocol.
 - Showing a real running app inside a frame.
-- A preview of a review on the board: a comment on one element, or its new text, goes to the agent
-  as a line, and the kit never writes it into the frame.
+- Changing a screen from the canvas: the kit saves nothing to the file, and the agent applies the
+  review. The one thing previewed on a screen is a new text for an element that holds only text
+  (see "The review"); a comment is never written into a frame.
 - A back button that returns to whichever screen the viewer came from. A back control names one
   frame; a reserved value can be added later without breaking a board.
 - A sealed frame (a shadow root or an iframe for one screen). It can be added later without
@@ -288,7 +289,11 @@ and the demo board must list none. Both are part of the review of every version.
 For the selected frame the right panel has a comment box and an "Approve this screen" tick, and
 "Comment on an element": the owner picks one element of the screen (pointer or arrow keys; a pick
 never fires the screen's own behaviour) and writes a comment on it, and for an element that holds
-only text, the text it should read. Each such pin is numbered on the screen. What is typed stays in
+only text, the text it should read. Each such pin is numbered on the screen. While Markers is on,
+a new text shows on the screen in place of the element's own text as it is typed, on every screen
+and in play, so the owner sees whether it fits; the element's own nodes are kept and put back, so
+the frame returns exactly as the file has it, and every quote and fault reads the file's text.
+Markers off shows the screens as the file has them; an entry held back shows no new text. What is typed stays in
 the browser, under a key that carries the board's own path, because pages opened from files share
 one storage. "Copy review" puts this on the clipboard:
 
