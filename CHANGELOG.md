@@ -3,12 +3,16 @@
 Versions follow [Semantic Versioning](https://semver.org/). The public interface is the attribute
 contract in [`kit/README.md`](kit/README.md); every change to it gets a line here.
 
-## Unreleased
+## 0.5.0 (2026-12-11)
 
-- A pin can now remove its element, or move it earlier or later among its own siblings, from the
-  inspector. While Markers is on the screen shows the result at once, on every screen and in play:
-  a removed element is taken out of the page (no attribute is written; a removed button draws no
-  arrow), a moved one stands at its new place. The file is never changed.
+Two additions. A board written for 0.4 works unchanged.
+
+**Removing and moving an element**
+
+- A comment on an element can now remove the element, or move it earlier or later among its own
+  siblings, from the inspector. While Markers is on the screen shows the result at once, on every
+  screen and in play: a removed element is taken out of the page (no attribute is written; a
+  removed button draws no arrow), a moved one stands at its new place. The file is never changed.
 - The review text gains two lines under an element line: `    remove`, and
   `` move before: <tag> "<quote>" at `<selector>` `` (or `move after:`), naming the sibling the
   element ends beside once every removal and move is done. Remove wins: a removed element gets no
@@ -21,20 +25,22 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
 - Stored pins gain two optional fields: `remove: true`, and `place`, the element's index among its
   parent's element children in the final order. They are written only when set, so entries stored
   by 0.3 and 0.4 load and save unchanged.
-- Every selector the kit computes or resolves, every quote, `check()` and `review()` read the file:
-  the preview's nodes are put back for the read and shown again in the same step.
-- The attribute names, `window.protoCanvas` and the shape of a fault are unchanged.
-- A build spec: one Markdown text that hands the approved screens to the agent that builds the real
-  app. "Copy build spec", in the panel shown when no screen is selected, puts it on the clipboard;
-  `protoCanvas.spec()` returns it. It lists what to build, what is already built and what is
-  not agreed yet, the play paths, and every screen with its note, states, controls and open
-  questions; each control's outcomes read as given / when / then. Its headings are part of the
-  contract, written in `kit/README.md`.
+- Every selector the kit computes or resolves, every quote, `check()`, `review()` and `spec()` read
+  the file: the preview's nodes are put back for the read and shown again in the same step.
+
+**The build spec**
+
+- One Markdown text that hands the approved screens to the agent that builds the real app, copied
+  with "Copy build spec" in the panel shown when no screen is selected. `protoCanvas.spec()`
+  returns it. It lists what to build, what is already built and what is not agreed yet, the play
+  paths, and every screen with its note, states, controls and open questions; each control's
+  outcomes read as given / when / then. Its headings are part of the contract, written in
+  `kit/README.md` with the rules for building from it.
 - Status in the spec comes from the file. "Before you build" names the check's errors and each
   screen where the owner's review in the browser disagrees with the file; a held-back entry does
-  not count. Every screen text in it is the file's, never a new text previewed on the canvas.
-- The attribute names, the shape of a fault, the stored entry and the format of the review text are
-  unchanged.
+  not count. Every screen text in it is the file's, never a preview.
+
+The attribute names and the shape of a fault are unchanged.
 
 ## 0.4.1 (2026-12-10)
 
