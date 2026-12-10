@@ -641,6 +641,18 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 }
 .proto-right :is(.proto-in-pin-comment, .proto-in-pin-wording):hover, .proto-right :is(.proto-in-pin-comment, .proto-in-pin-wording):focus { border-color: var(--proto-ink-2); }
 .proto-right :is(.proto-in-pin-comment, .proto-in-pin-wording)::placeholder { color: var(--proto-ink-3); opacity: 1; }
+/* Remove and move: the switch, the two steps side by side, and where the element stands, on a line
+   of its own whatever it says. A removed element has no place on the screen for its pin: here the
+   pin is hollow and the element's name is struck through. */
+.proto-right .proto-in-pin-cut { display: flex; margin-top: .45em; white-space: normal; }
+.proto-right .proto-in-pin-move { display: flex; flex-wrap: wrap; gap: .4em; margin-top: .2em; }
+.proto-right .proto-in-pin-step { flex: 1 1 0; min-width: max-content; padding: 0 .7em; background: var(--proto-ground); }
+.proto-right .proto-in-pin-step:hover:enabled { background: var(--proto-fill-2); }
+.proto-right .proto-in-pin-step:last-child { flex-direction: row-reverse; }
+.proto-right .proto-in-pin-step > svg { flex: none; width: .85em; height: .85em; }
+.proto-right .proto-in-pin-where { margin: .35em 0 0; color: var(--proto-ink-2); font-size: .93em; line-height: 1.4; overflow-wrap: anywhere; }
+.proto-right .proto-in-pin-out > .proto-in-pin-mark { border-style: dashed; border-color: var(--proto-ink-2); color: var(--proto-ink-2); }
+.proto-right .proto-in-pin-out .proto-in-pin-what > .proto-in-label { text-decoration: line-through; text-decoration-thickness: 1.5px; }
 
 
 /* ========================================================================== */

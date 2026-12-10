@@ -250,11 +250,61 @@
     }));
     return known.get(key);
   }
-  // The pins worth keeping: one with neither a comment nor a wording is dropped, and nothing but
-  // the five fields is kept, whatever the storage held.
+  // The pins worth keeping: one that holds no comment, wording, removal or place is dropped, and
+  // nothing but the known fields is kept, whatever the storage held. remove and place are written
+  // only when set, so an entry stored before them reads back as it was.
+  const placeIn = p => (Number.isInteger(p.place) && p.place >= 0 ? p.place : null);
   const keptPins = pins => (Array.isArray(pins) ? pins : [])
-    .filter(p => p && typeof p.selector === 'string' && (collapse(p.comment) || collapse(p.wording)))
-    .map(p => ({ selector: p.selector, tag: String(p.tag || ''), quote: String(p.quote || ''), comment: String(p.comment || ''), wording: String(p.wording || '') }));
+    .filter(p => p && typeof p.selector === 'string' && (collapse(p.comment) || collapse(p.wording) || p.remove === true || placeIn(p) != null))
+    .map(p => Object.assign({ selector: p.selector, tag: String(p.tag || ''), quote: String(p.quote || ''), comment: String(p.comment || ''), wording: String(p.wording || '') },
+      p.remove === true ? { remove: true } : {}, placeIn(p) != null ? { place: p.place } : {}));
+
+  // A pin may also mark its element removed, or give it a place: its index among its parent's
+  // element children once the review is done, removed ones counted, so that removing one never
+  // shifts another. An element with a place keeps that slot; the others fill the rest in the
+  // file's order. A removed element keeps its place for when it comes back, and the review names
+  // only the removal. Every function here reads the file: a removed element sits in its parent's
+  // own nodes, kept in previews (section 5).
+  const elementsOf = parent => [...(previews.get(parent) || parent.childNodes)].filter(n => n.nodeType === Node.ELEMENT_NODE);
+  const fileParent = el => el.parentElement || ([...previews].find(([, own]) => own.includes(el)) || [])[0] || null;
+  function finalOrder(kids, places) {
+    const slots = [], rest = [];
+    kids.forEach(k => { const at = places.get(k); if (at != null && at < kids.length && !slots[at]) slots[at] = k; else rest.push(k); });
+    return kids.map((k, i) => slots[i] || rest.shift());
+  }
+  // What a screen's pins do to it: each pin's element, the removed ones, and for each parent with
+  // a removed or placed child its children as the file has them and in their final order.
+  function shapeOf(frameEl, pins) {
+    const targets = pins.map(p => pinTarget(p, frameEl));
+    const removed = new Set(), places = new Map(), orders = new Map();
+    pins.forEach((p, i) => {
+      const el = targets[i];
+      if (!el) return;
+      if (p.remove) removed.add(el);
+      if (placeIn(p) != null) places.set(el, p.place);
+    });
+    [...removed, ...places.keys()].forEach(el => {
+      const parent = fileParent(el);
+      if (parent && !orders.has(parent)) { const kids = elementsOf(parent); orders.set(parent, { kids, order: finalOrder(kids, places) }); }
+    });
+    // The removed element that takes this one off the screen, itself or one around it.
+    const gone = el => { for (let e = el; e && e !== frameEl; e = fileParent(e)) if (removed.has(e)) return e; return null; };
+    return { targets, removed, orders, gone };
+  }
+  // The sibling an element is placed by in an order: the next one left on the screen, else the one
+  // before. A note, a script or a style is never content to stand by.
+  function placedBy(el, order, removed) {
+    const list = order.filter(k => k === el || (!removed.has(k) && !/^(template|script|style)$/.test(k.localName)));
+    const i = list.indexOf(el);
+    return list[i + 1] ? { side: 'before', el: list[i + 1] } : list[i - 1] ? { side: 'after', el: list[i - 1] } : null;
+  }
+  // Where a placed element now stands, or null when it stands where the file has it.
+  function movedTo(el, shape) {
+    const o = shape.orders.get(fileParent(el));
+    if (!o || shape.removed.has(el)) return null;
+    const now = placedBy(el, o.order, shape.removed), was = placedBy(el, o.kids, shape.removed);
+    return now && !(was && was.side === now.side && was.el === now.el) ? now : null;
+  }
 
   // Pages opened from files share one storage, so the key carries the board's own path. An entry is
   // { comment, approved, mark, pins }: mark is the screen's print when the owner last touched the
@@ -312,16 +362,27 @@
     let file = steps.pop() || steps.pop() + '/';
     try { file = decodeURIComponent(file); } catch { /* keep it as written */ }
     const entries = reviewStore.all();
-    // A screen's line, then one line under it per element, and the element's new wording under that.
-    const pinLine = p => {
-      const comment = collapse(p.comment), wording = collapse(p.wording);
-      return '  - ' + p.tag + (p.quote ? ' "' + p.quote + '"' : '') + ' at `' + p.selector + '`' + (comment ? ': ' + comment : '')
-        + (wording ? '\n    new text: ' + wording : '');
+    // A screen's line, then one line under it per element, and under that the element's removal, or
+    // its move and new wording. An element inside a removed one goes with it and gets no line. A
+    // move is named only on a screen still on the board: its sibling is read from the file.
+    const described = (tag, quote, selector) => tag + (quote ? ' "' + quote + '"' : '') + ' at `' + selector + '`';
+    const pinLines = (pins, frameEl) => {
+      const shape = frameEl && shapeOf(frameEl, pins);
+      return pins.map((p, i) => {
+        const el = shape && shape.targets[i];
+        if (el && shape.gone(fileParent(el))) return null;
+        const comment = collapse(p.comment), wording = collapse(p.wording);
+        const head = '  - ' + described(p.tag, p.quote, p.selector) + (comment ? ': ' + comment : '');
+        if (p.remove) return head + '\n    remove';
+        const to = el && placeIn(p) != null && movedTo(el, shape);
+        return head + (to ? '\n    move ' + to.side + ': ' + described(to.el.localName, quoteOf(to.el), selectorFor(to.el, frameEl)) : '')
+          + (wording ? '\n    new text: ' + wording : '');
+      }).filter(Boolean);
     };
-    const line = (head, entry) => {
+    const line = (head, entry, frameEl) => {
       const comment = (entry.comment || '').replace(/\r?\n/g, ' ').trim();
       return ['- ' + head + ': ' + (entry.approved ? 'approved' : 'change') + (comment ? '. ' + comment : '')]
-        .concat(keptPins(entry.pins).map(pinLine)).join('\n');
+        .concat(pinLines(keptPins(entry.pins), frameEl)).join('\n');
     };
     const lines = ['Review of "' + document.title + '" (' + file + ')'];
     const named = new Set();
@@ -329,7 +390,7 @@
       const id = el.hasAttribute(P + 'frame') && el.id;
       if (!id || named.has(id)) return;
       named.add(id);
-      if (entries[id] && !reviewStore.old(id)) lines.push(line(id + ' "' + (el.getAttribute(P + 'name') || '') + '"', entries[id]));
+      if (entries[id] && !reviewStore.old(id)) lines.push(line(id + ' "' + (el.getAttribute(P + 'name') || '') + '"', entries[id], el));
     });
     const gone = Object.keys(entries).filter(id => !named.has(id));
     if (gone.length) lines.push('Screens no longer on the board:', ...gone.map(id => line(id, entries[id])));
@@ -432,6 +493,15 @@
           if (first) apply(frameEl, first); else refresh(frameEl);
           wire(frameEl);
         });
+      },
+      // An element the canvas took off the screen missed every state and tab shown since: once it
+      // is back, what the kit writes is set again to match the screen.
+      sync(frameEl) {
+        const state = frameEl.getAttribute(P + 'state');
+        if (state) all('[' + P + 'when]', frameEl).forEach(el => { el.toggleAttribute('hidden', !listOf(el, 'when').includes(state)); });
+        const tab = all('[' + P + 'tab]', frameEl).find(t => t.getAttribute('aria-selected') === 'true');
+        if (tab) showTab(frameEl, tab);
+        refresh(frameEl);
       },
       state: frameEl => frameEl.getAttribute(P + 'state'),
       setState(frameEl, name) { apply(frameEl, name); emit(frameEl); },
@@ -1032,39 +1102,50 @@
         mark('proto-pin' + (isLit ? ' proto-lit' : ''), { x: r.x, y: r.y }, i + 1);
       });
     }
-    // ---------- New texts, shown in place ----------
+    // ---------- New texts, removals and moves, shown in place ----------
     // While Markers is on, the new wording of an element that holds only text stands in for its own
-    // nodes, on every screen, so the owner sees whether it fits. The nodes are kept and put back
-    // themselves, so the frame's markup returns exactly as the file has it. An entry held back shows
-    // none. The file is never changed: the agent makes a new text real from the review.
-    function wantedTexts() {
-      const want = new Map();
+    // nodes, a removed element is taken out of its parent, and a moved one stands at its new place,
+    // on every screen, so the owner sees the result. The own nodes are kept and put back themselves,
+    // so the frame's markup returns exactly as the file has it. An entry held back shows none. The
+    // file is never changed: the agent makes these real from the review.
+    function wantedPreviews() {
+      const want = new Map();   // element -> its new wording, or the child nodes it should show
       if (!shows.markers) return want;
       ids.forEach(id => {
         if (reviewStore.old(id)) return;
-        (draft && draft.id === id ? draft.pins : reviewStore.get(id).pins).forEach(p => {
-          const el = pinTarget(p, F[id].el), words = collapse(p.wording);
-          if (el && words && el.children.length === 0) want.set(el, words);
+        const pins = draft && draft.id === id ? draft.pins : reviewStore.get(id).pins, shape = shapeOf(F[id].el, pins);
+        pins.forEach((p, i) => {
+          const el = shape.targets[i], words = collapse(p.wording);
+          if (el && words && !p.remove && el.children.length === 0) want.set(el, words);
+        });
+        shape.orders.forEach(({ order }, parent) => {
+          let i = 0;
+          want.set(parent, (previews.get(parent) || [...parent.childNodes])
+            .map(n => (n.nodeType === Node.ELEMENT_NODE ? order[i++] : n)).filter(n => !shape.removed.has(n)));
         });
       });
       return want;
     }
-    function showTexts() {
-      const want = wantedTexts();
+    // Only what differs is touched, so a draw leaves the screens' nodes, focus and scrolling alone.
+    function showPreviews() {
+      const want = wantedPreviews(), back = new Set();
       [...previews.keys()].forEach(el => {
         if (want.has(el)) return;
+        back.add(el);
         el.replaceChildren(...previews.get(el));
         previews.delete(el);
       });
-      want.forEach((words, el) => {
+      want.forEach((show, el) => {
         if (!previews.has(el)) previews.set(el, [...el.childNodes]);
-        if (el.textContent !== words) el.replaceChildren(document.createTextNode(words));
+        if (typeof show === 'string') { if (el.textContent !== show) el.replaceChildren(document.createTextNode(show)); }
+        else if (show.length !== el.childNodes.length || show.some((n, i) => n !== el.childNodes[i])) { el.replaceChildren(...show); back.add(el); }
       });
+      new Set([...back].map(el => el.closest(sel('frame')))).forEach(frameEl => { if (frameEl) behaviour.sync(frameEl); });
     }
     function draw() {
       queued = false;
       if (!ready) return;
-      showTexts();   // first: a new text reflows its screen, and what follows is measured after it
+      showPreviews();   // first: a preview reflows its screen, and what follows is measured after it
       if (picking) showTarget(picking.el);   // a state change or a scroll moves or hides it
       marks.textContent = '';
       if (mode === 'play') { arrows.innerHTML = ''; drawMarks(current); return; }
@@ -2102,13 +2183,14 @@
       const heading = add(pinBlock, 'h2', 'proto-heading', 'Comments on elements');
       heading.append(' ');
       add(heading, 'span', 'proto-quiet', pins.length);
-      // With Markers off the screens show the file, so a new text typed here does not appear there.
-      live.markersOff = add(pinBlock, 'p', 'proto-in-pins-off', 'Markers is off, so the screen shows no pins and no new text.');
+      // With Markers off the screens show the file, so what is typed or marked here does not appear there.
+      live.markersOff = add(pinBlock, 'p', 'proto-in-pins-off', 'Markers is off, so the screen shows the file: no pins, new texts, removals or moves.');
       live.markersOff.hidden = ui.markers();
       const list = add(pinBlock, 'ol', 'proto-in-pins-list');
+      const shape = shapeOf(f.el, pins);
       pins.forEach((p, i) => {
-        const el = pinTarget(p, f.el);
-        const li = add(list, 'li', 'proto-in-pin');
+        const el = shape.targets[i];
+        const li = add(list, 'li', 'proto-in-pin' + (p.remove ? ' proto-in-pin-out' : ''));
         li.appendChild(pinGlyph(i + 1));
         const body = add(li, 'div', 'proto-in-pin-body');
         const head = add(body, 'div', 'proto-in-pin-head');
@@ -2149,10 +2231,16 @@
           if (placeholder) input.placeholder = placeholder;
           input.addEventListener('input', () => { onInput(input.value); savePins(); });
         };
+        if (el && !old && shape.gone(fileParent(el))) add(body, 'p', 'proto-in-pin-said', 'Inside a removed element, so the review leaves it out.');
         area('Comment', 'proto-in-pin-comment', p.comment, 'What should change here?', v => { p.comment = v; });
+        if (old) {
+          if (p.remove) add(body, 'p', 'proto-in-pin-said', 'To be removed');
+          else if (placeIn(p) != null) add(body, 'p', 'proto-in-pin-said', 'To be moved among its siblings');
+        } else if (el) editControls(p, el, shape, body, words);
         // The new wording of an element that holds only text, starting from its text; the same
-        // words as the element's own are no new text. Held back, only a wording the owner wrote is shown.
-        if (text || collapse(p.wording)) area('New text', 'proto-in-pin-wording', collapse(p.wording) || old ? p.wording : text, '',
+        // words as the element's own are no new text. Held back, only a wording the owner wrote is
+        // shown. A removed element takes none: its field goes, last in the block, so nothing above moves.
+        if ((text || collapse(p.wording)) && !(p.remove && !old)) area('New text', 'proto-in-pin-wording', collapse(p.wording) || old ? p.wording : text, '',
           v => { p.wording = text && collapse(v) === text ? '' : v; });
         const on = () => ui.highlightPin(id, live.pins.indexOf(p)), off = () => ui.highlightPin(null);
         li.addEventListener('mouseenter', on);
@@ -2160,6 +2248,66 @@
         li.addEventListener('focusin', on);
         li.addEventListener('focusout', off);
       });
+    }
+    // Remove and move, under a pin's comment. Moves step past the siblings shown on the screen now
+    // and stay among the element's own; the line under the buttons says where it stands, in the
+    // same place whatever it says, so no control shifts when a value changes.
+    function editControls(p, el, shape, body, words) {
+      const o = shape.orders.get(fileParent(el)), kids = elementsOf(fileParent(el)), order = o ? o.order : kids;
+      const steps = order.filter(k => k === el || (!shape.removed.has(k) && k.getClientRects().length > 0));
+      const at = steps.indexOf(el);
+      const toggle = add(body, 'label', 'proto-switch proto-in-pin-cut');
+      const tick = add(toggle, 'input');
+      tick.type = 'checkbox';
+      tick.checked = !!p.remove;
+      toggle.append('Remove this element');
+      tick.addEventListener('change', () => {
+        if (tick.checked) p.remove = true; else delete p.remove;
+        edited(p, '.proto-in-pin-cut input');
+      });
+      const row = add(body, 'div', 'proto-in-pin-move');
+      [['Move earlier', -1, 'M7.5 2.5 4 6l3.5 3.5'], ['Move later', 1, 'M4.5 2.5 8 6 4.5 9.5']].forEach(([label, step, d]) => {
+        const b = add(row, 'button', 'proto-button proto-in-pin-step');
+        b.type = 'button';
+        b.innerHTML = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        b.append(label);
+        b.setAttribute('aria-label', label + ': ' + words);
+        b.disabled = !!p.remove || !steps[at + step];
+        b.dataset.step = step;
+        b.addEventListener('click', () => { moveBy(p, el, order, kids, steps[at + step], step); edited(p, '[data-step="' + step + '"]'); });
+      });
+      const to = placeIn(p) != null && movedTo(el, shape);
+      const name = n => { const q = quoteOf(n); return q ? '“' + q + '”' : n.localName; };
+      add(body, 'p', 'proto-in-pin-where', p.remove ? 'Taken off the screen. The review asks to delete it.'
+        : to ? 'Now ' + to.side + ' ' + name(to.el) : 'Not moved');
+    }
+    // The element goes beside a sibling. Every placed element of the parent is given its slot in
+    // the new order; a place the order keeps without is dropped, so moves that cancel leave none.
+    function moveBy(p, el, order, kids, by, step) {
+      if (!by) return;
+      const next = order.filter(k => k !== el);
+      next.splice(next.indexOf(by) + (step > 0 ? 1 : 0), 0, el);
+      const targets = live.pins.map(q => pinTarget(q, F[live.id].el));
+      const mine = live.pins.map((q, j) => [q, targets[j]]).filter(([, k]) => k && kids.includes(k));
+      mine.forEach(([q, k]) => { if (q === p || placeIn(q) != null) q.place = next.indexOf(k); });
+      const places = () => new Map(mine.filter(([q]) => placeIn(q) != null).map(([q, k]) => [k, q.place]));
+      mine.forEach(([q]) => {
+        if (placeIn(q) == null) return;
+        const keep = q.place;
+        delete q.place;
+        if (finalOrder(kids, places()).some((k, j) => k !== next[j])) q.place = keep;
+      });
+    }
+    // After a remove or a move the list is built again; the focus stays on the control pressed,
+    // or on the other move button once this one has no sibling left on its side.
+    function edited(p, control) {
+      savePins();
+      drawPins();
+      const item = live.pinBlock.querySelectorAll('.proto-in-pin')[live.pins.indexOf(p)];
+      if (!item) return;
+      let target = item.querySelector(control);
+      if (target && target.disabled) target = [...item.querySelectorAll('.proto-in-pin-step')].find(b => !b.disabled) || item.querySelector('.proto-in-pin-cut input');
+      if (target) target.focus();
     }
     // The pick control: pressed while a pick is on, and not offered while the entry is held back.
     function syncPick() {
@@ -2188,6 +2336,8 @@
       if (!live || live.id !== id) return;
       const now = ui.state(id);
       live.stateButtons.forEach(b => b.setAttribute('aria-pressed', String(b.textContent === now)));
+      // Another state or tab shows other siblings, so the move buttons step past others.
+      if (live.pins.length && !live.pinBlock.contains(ui.root.activeElement)) drawPins();
     });
     // The review changed, here or from the top bar (Clear review). The text box is left alone while it is typed in.
     // The overview's list of changed screens is redrawn; a held note goes once its entry is current
