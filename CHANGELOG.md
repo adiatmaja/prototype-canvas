@@ -3,6 +3,18 @@
 Versions follow [Semantic Versioning](https://semver.org/). The public interface is the attribute
 contract in [`kit/README.md`](kit/README.md); every change to it gets a line here.
 
+## 0.2.0 (2026-12-10)
+
+- The check reports three more warnings: a frame with no control that leads to another screen, a
+  frame that cannot be reached from the start of any path, and a frame whose status is `approved`
+  or `built` while it still holds an open question. A board that listed no fault under 0.1 may
+  list these.
+- A comment or approval written before a screen's markup changed is held back: it is left out of
+  the review text and of the "Copy review" count until the owner confirms or clears it on the
+  board. A change to `data-proto-status` alone, to whitespace or to a stylesheet does not count.
+  Stored review entries carry a `mark` field for this; entries stored by 0.1 stay current.
+- The attribute names, the shape of a fault and the format of the review text are unchanged.
+
 ## 0.1.1 (2026-12-10)
 
 - The top bar and the two side panels are docked to the window's edges, parted from the canvas by
