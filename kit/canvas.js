@@ -2113,6 +2113,20 @@
         li.append(statusMark(status), make('span', '', STATUS_WORDS[status]),
           make('span', 'proto-in-count', ids.filter(id => F[id].status === status).length));
       });
+      const approved = ids.filter(id => F[id].status === 'approved').length;
+      const hand = block('Build spec');
+      add(hand, 'p', 'proto-in-line', 'For the agent that builds the app: ' + (approved
+        ? 'the ' + (approved === 1 ? 'approved screen' : approved + ' approved screens') + ' to build, and how every screen connects.'
+        : 'no screen is approved yet, so it lists none to build.'));
+      const specButton = add(hand, 'button', 'proto-button'), specWords = add(specButton, 'span', null, 'Copy build spec');
+      specButton.type = 'button';
+      specWords.setAttribute('aria-live', 'polite');
+      specButton.addEventListener('click', () => copyOut(specButton, specText(), 'build spec').then(done => {
+        if (!done) return;
+        specButton.style.minWidth = specButton.getBoundingClientRect().width + 'px';   // the button keeps its width while it answers
+        specWords.textContent = 'Copied';
+        setTimeout(() => { specWords.textContent = 'Copy build spec'; }, 1600);
+      }));
       const how = block('Moving around');
       ['Click a screen to read its notes here. Click a button on it to follow its arrow.',
         'Drag or scroll to pan. Hold Control and scroll to zoom, or press + and -.',
