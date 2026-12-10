@@ -55,6 +55,7 @@
   let outsideAtFirstCheck = null;   // taken on the first call, which runs before the canvas moves the sections
 
   function check() {
+    if (!reading) return asFile(check);
     const faults = [];
     const add = (level, frame, message) => faults.push({ level, frame: frame || null, message });
     const words = (el, name) => (el.getAttribute(P + name) || '').split(/\s+/).filter(Boolean);
@@ -192,17 +193,31 @@
   // An element's text as the file has it: what textContent gives, read through any new text the
   // canvas shows in place of an element's own nodes (section 5). Every reader of a screen's words
   // asks this, so nothing the kit stores, checks or hands out ever quotes a preview.
-  const previews = new Map();   // element -> its own child nodes, kept while a new text stands in for them
+  const previews = new Map();   // element -> its own child nodes, kept while the canvas shows others in their place
   function fileText(node) {
     if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) return node.data;
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
     return [...(previews.get(node) || node.childNodes)].map(fileText).join('');
+  }
+  // Every reader of a screen's structure runs inside this: the file's own nodes are put back, the
+  // read runs, and what was shown is put back, all in one synchronous step, so nothing paints between.
+  let reading = false;
+  function asFile(read) {
+    if (reading) return read();
+    const shown = new Map([...previews.keys()].map(el => [el, [...el.childNodes]]));
+    reading = true;
+    previews.forEach((own, el) => el.replaceChildren(...own));
+    try { return read(); } finally {
+      shown.forEach((nodes, el) => el.replaceChildren(...nodes));
+      reading = false;
+    }
   }
   function quoteOf(el) {
     const text = collapse(el.getAttribute(P + 'label') || fileText(el));
     return text.length > 40 ? text.slice(0, 39) + '…' : text;
   }
   function selectorFor(el, frameEl) {
+    if (!reading) return asFile(() => selectorFor(el, frameEl));
     const only = s => { try { const all = document.querySelectorAll(s); return all.length === 1 && all[0] === el; } catch { return false; } };
     const path = fromIds => {
       const steps = [];
@@ -220,12 +235,20 @@
     return [path(true), path(false)].find(s => s && only(s)) || null;
   }
   // The element a stored pin names, or null when the selector no longer matches one element inside
-  // the frame, or matches one whose quote is not the one stored.
+  // the frame, or matches one whose quote is not the one stored. The kit never changes the file, so
+  // an answer, found on the file, holds for the visit: a draw asks without touching the document.
+  const found = new WeakMap();   // frame -> (selector, tag, quote) -> element or null
   function pinTarget(pin, frameEl) {
-    let all = [];
-    try { all = document.querySelectorAll(pin.selector); } catch { return null; }
-    const el = all.length === 1 ? all[0] : null;
-    return el && el !== frameEl && frameEl.contains(el) && el.localName === pin.tag && quoteOf(el) === pin.quote ? el : null;
+    const key = pin.selector + '\n' + pin.tag + '\n' + pin.quote;
+    if (!found.has(frameEl)) found.set(frameEl, new Map());
+    const known = found.get(frameEl);
+    if (!known.has(key)) known.set(key, asFile(() => {
+      let all = [];
+      try { all = document.querySelectorAll(pin.selector); } catch { return null; }
+      const el = all.length === 1 ? all[0] : null;
+      return el && el !== frameEl && frameEl.contains(el) && el.localName === pin.tag && quoteOf(el) === pin.quote ? el : null;
+    }));
+    return known.get(key);
   }
   // The pins worth keeping: one with neither a comment nor a wording is dropped, and nothing but
   // the five fields is kept, whatever the storage held.
@@ -283,6 +306,7 @@
   }
 
   function reviewText() {
+    if (!reading) return asFile(reviewText);
     // A board served as its folder's index page has no file name in the address: name the folder.
     const steps = location.pathname.split('/');
     let file = steps.pop() || steps.pop() + '/';
