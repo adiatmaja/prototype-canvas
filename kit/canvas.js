@@ -907,15 +907,14 @@
       over.classList.toggle('proto-tiny', cam.k < 0.15);
       if (cam.k !== shownZoom) { shownZoom = cam.k; emit('zoom', cam.k); }
     }
-    // The bar and the panels float over the canvas: the part of the viewport they leave uncovered.
+    // The bar and the panels are docked over the edges of the canvas: the part of the viewport they
+    // leave uncovered, hairlines excluded. A hidden panel counts as absent; the stylesheet keeps at
+    // least 200 px between two panels dragged wide, so this space is never empty.
     function clearArea() {
       const v = viewport.getBoundingClientRect();
       const edge = (el, side) => (el.getClientRects().length ? el.getBoundingClientRect()[side] : null);
       const x = (edge(left, 'right') ?? v.left) - v.left, y = (edge(top, 'bottom') ?? v.top) - v.top;
-      const w = (edge(right, 'left') ?? v.right) - v.left - x;
-      // Panels dragged wide in a narrow window leave too little between them: fit under them instead.
-      if (w < 200) return { x: 0, y, w: v.width, h: v.height - y };
-      return { x, y, w, h: v.height - y };
+      return { x, y, w: (edge(right, 'left') ?? v.right) - v.left - x, h: v.height - y };
     }
     function fitBox(b, margin, smooth) {
       const a = clearArea(), w = a.w, h = a.h;

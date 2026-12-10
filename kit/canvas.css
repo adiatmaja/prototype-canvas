@@ -60,8 +60,8 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
   --proto-branch:   #C4351B;  /* arrows that leave the main line, an error: 5.42 / 4.75 / 4.56; on the canvas 4.67 */
   --proto-chip:     #2B2E38;  /* a section's name, a tooltip: 11.67 on the canvas */
   --proto-on-chip:  #FFFFFF;  /* 13.54 on the chip */
-  --proto-float: 0 0 0 1px rgb(20 22 28 / .07), 0 1px 2px rgb(20 22 28 / .06), 0 10px 28px -6px rgb(20 22 28 / .16);   /* the bar and the panels over the canvas */
-  --proto-lift:  0 0 0 1px rgb(20 22 28 / .07), 0 4px 10px rgb(20 22 28 / .06), 0 18px 44px -8px rgb(20 22 28 / .22);  /* a popover over those */
+  --proto-float: 0 0 0 1px rgb(20 22 28 / .07), 0 1px 2px rgb(20 22 28 / .06), 0 10px 28px -6px rgb(20 22 28 / .16);   /* the tooltip, the one small thing that floats free */
+  --proto-lift:  0 0 0 1px rgb(20 22 28 / .07), 0 4px 10px rgb(20 22 28 / .06), 0 18px 44px -8px rgb(20 22 28 / .22);  /* a popover: the outcome list, the fault list */
   --proto-drop:  0 1px 3px rgb(20 22 28 / .07), 0 14px 34px -10px rgb(20 22 28 / .2);                                  /* a frame on its sheet, in world px */
 }
 /* Dark: the canvas is the darkest thing, and what stands on it is lighter the nearer it is. The
@@ -89,11 +89,11 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
   --proto-drop:  0 1px 3px rgb(0 0 0 / .4), 0 14px 34px -10px rgb(0 0 0 / .6);
 }
 
-/* The shell. The canvas fills the window; the bar and the two panels float over it, each one
-   surface with its own shadow, a gutter of canvas between them. The script fits the board to the
-   part they leave uncovered. The shell and the viewport are ancestors of the slot that shows the
-   screens, so they set nothing a screen could inherit. */
-.proto-shell { position: absolute; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) / auto 0 minmax(0, 1fr) 0 auto; padding: 8px; }
+/* The shell. The bar is docked to the top edge of the window and the two panels to its sides, each
+   parted from the canvas by a hairline; the canvas lies under them all and shows in the space they
+   leave, and the script fits the board to that space. The shell and the viewport are ancestors of
+   the slot that shows the screens, so they set nothing a screen could inherit. */
+.proto-shell { position: absolute; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) / auto 0 minmax(0, 1fr) 0 auto; }
 .proto-shell *, .proto-shell *::before, .proto-shell *::after { box-sizing: border-box; }
 .proto-shell [hidden] { display: none !important; }
 .proto-shell :focus-visible { outline: 2px solid var(--proto-mark); outline-offset: 2px; }
@@ -108,13 +108,17 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
   scrollbar-color: color-mix(in srgb, var(--proto-edge) 55%, transparent) transparent; scrollbar-width: thin; color-scheme: var(--proto-scheme);
 }
 .proto-top, .proto-left, .proto-right {
-  position: relative; z-index: 2; border-radius: 12px; background: var(--proto-ground); box-shadow: var(--proto-float);
-  transition: background-color .2s, color .2s;   /* a change of theme */
+  position: relative; z-index: 2; background: var(--proto-ground);
+  transition: background-color .2s, color .2s, border-color .2s;   /* a change of theme */
 }
-.proto-top { grid-area: 1 / 1 / 2 / -1; display: flex; align-items: center; min-height: 48px; margin-bottom: 8px; }
-.proto-left, .proto-right { grid-row: 2; display: block; min-width: 0; max-width: calc(50vw - 24px); overflow: auto; }   /* two panels dragged wide never run off a narrow window */
-.proto-left { grid-column: 1; }
-.proto-right { grid-column: 5; }
+.proto-top { grid-area: 1 / 1 / 2 / -1; display: flex; align-items: center; min-height: 48px; border-bottom: 1px solid var(--proto-rule); }
+.proto-left, .proto-right { grid-row: 2; display: block; min-width: 0; max-width: calc(50vw - 24px); overflow: auto; }   /* the inspector alone never takes the whole window */
+.proto-left { grid-column: 1; border-right: 1px solid var(--proto-rule); }
+.proto-right { grid-column: 5; border-left: 1px solid var(--proto-rule); }
+/* With both panels shown, the two dragged to their widest still leave 200 px of canvas between them. */
+@media (min-width: 901px) {
+  .proto-left, .proto-right { max-width: calc(50vw - 100px); }
+}
 /* Text size, three steps, for the two panels; the shared parts below are sized in em and follow. */
 .proto-text-1 .proto-left, .proto-text-1 .proto-right { font-size: 15px; }
 .proto-text-2 .proto-left, .proto-text-2 .proto-right { font-size: 17px; }
@@ -124,14 +128,15 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 }
 .proto-viewport.proto-grab { cursor: grab; }
 .proto-viewport.proto-dragging { cursor: grabbing; }
-/* The edge of a panel: dragged, or moved with the arrow keys when focused. It lies in the gutter. */
+/* The edge of a panel: dragged, or moved with the arrow keys when focused. It lies on the hairline,
+   its grip reaching mostly into the canvas, so the panel keeps its scrollbar. */
 .proto-handle { grid-row: 2; display: block; position: relative; z-index: 5; width: 0; cursor: col-resize; touch-action: none; }
 .proto-handle-left { grid-column: 2; }
 .proto-handle-right { grid-column: 4; }
 .proto-handle::before { content: ""; position: absolute; top: 0; bottom: 0; left: -3px; width: 11px; }
 .proto-handle-right::before { left: -8px; }
-.proto-handle::after { content: ""; position: absolute; top: 12px; bottom: 12px; left: 3px; width: 3px; border-radius: 2px; background: transparent; transition: background-color .12s; }
-.proto-handle-right::after { left: -6px; }
+.proto-handle::after { content: ""; position: absolute; top: 0; bottom: 0; left: -2px; width: 3px; background: transparent; transition: background-color .12s; }
+.proto-handle-right::after { left: -1px; }
 .proto-handle:hover::after, .proto-handle:focus-visible::after, .proto-handle.proto-active::after { background: var(--proto-mark); }
 .proto-shell .proto-handle:focus-visible { outline: none; }
 /* A narrow window gives up the list of screens first; the notes and the review go last. */
