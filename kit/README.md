@@ -279,7 +279,7 @@ These headings are stable, in this order:
 | Heading | Holds |
 |---|---|
 | `# Build spec: "<board title>" (<file>)` | The board it was copied from |
-| `## Before you build` | Only when there is something to resolve: the check's error count, and each screen where the owner's review in the browser disagrees with the file (approved there while the file says `design`, or a comment asking for a change). A review held back because its screen changed is not counted |
+| `## Before you build` | Only when there is something to resolve: the check's error count, and each screen where the owner's review in the browser disagrees with the file (approved there while the file says `design`, or a comment or an element line asking for a change). A review held back because its screen changed is not counted |
 | `## Scope` | Three lines: `To build (approved)`, `Already built`, and `Not agreed yet (design), do not build`, each a list of `<id> "<name>"`, or `none` |
 | `## Paths` | One `### <role>: <caption>` per play path, with the screen it starts on |
 | `## Screens` | One `### <id> "<name>"` per screen, in board order, whatever its status |
@@ -287,16 +287,20 @@ These headings are stable, in this order:
 Under each screen: its section, size and status (from `data-proto-status`), its note, its states,
 its controls and its open questions. Each control's outcomes are written as given / when / then:
 `Given` only where the board states a condition (an option chosen, a field to fill, a state in which
-the control is disabled). A destination that is not a frame reads `<what the markup says> (not on
-this board)`.
+the control is disabled). Where a control has several outcomes and the markup gives no condition,
+the spec says so. `(a way back)` marks a control that returns to an earlier screen, and `(a branch
+off the main line)` one that leaves the main route. A destination that is not a frame reads
+`<what the markup says> (not on this board)`.
 
 Build from it:
 
 1. **Resolve "Before you build" first.** Correct the board's errors; ask the owner for the review
    and apply it (see above); then ask for a new build spec.
 2. Build the screens listed under `To build`, as the board's file shows them.
-3. **Do not build a screen listed as not agreed yet.** Every screen is listed under `## Screens` so
-   that you can see where an approved one leads.
+3. **Do not build a screen listed as not agreed yet**, and leave one listed as already built as it
+   is. Every screen is listed under `## Screens` so that you can see where an approved one leads;
+   where it leads to a screen that is not agreed yet, ask the owner what the control should do for
+   now.
 4. Where the spec and the board's file disagree, or the spec leaves something open, ask the owner
    rather than guess.
 

@@ -194,6 +194,7 @@
   // canvas shows in place of an element's own nodes (section 5). Every reader of a screen's words
   // asks this, so nothing the kit stores, checks or hands out ever quotes a preview.
   const previews = new Map();   // element -> its own child nodes, kept while the canvas shows others in their place
+  const onlyText = el => [...(previews.get(el) || el.childNodes)].every(n => n.nodeType !== Node.ELEMENT_NODE);
   function fileText(node) {
     if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) return node.data;
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
@@ -434,8 +435,10 @@
       refresh(frameEl);
     }
 
+    const chosenTab = new WeakMap();   // frame -> the tab last shown, which a returning element must not override
     function showTab(frameEl, tab) {
       const name = tab.getAttribute(P + 'tab');
+      chosenTab.set(frameEl, name);
       all('[' + P + 'tab]', frameEl).forEach(t => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
       all('[' + P + 'panel]', frameEl).forEach(p => { p.toggleAttribute('hidden', p.getAttribute(P + 'panel') !== name); });
     }
@@ -499,7 +502,8 @@
       sync(frameEl) {
         const state = frameEl.getAttribute(P + 'state');
         if (state) all('[' + P + 'when]', frameEl).forEach(el => { el.toggleAttribute('hidden', !listOf(el, 'when').includes(state)); });
-        const tab = all('[' + P + 'tab]', frameEl).find(t => t.getAttribute('aria-selected') === 'true');
+        const tabs = all('[' + P + 'tab]', frameEl);
+        const tab = tabs.find(t => t.getAttribute(P + 'tab') === chosenTab.get(frameEl)) || tabs.find(t => t.getAttribute('aria-selected') === 'true');
         if (tab) showTab(frameEl, tab);
         refresh(frameEl);
       },
@@ -563,17 +567,19 @@
         // What a chosen option can lead to belongs to every button of the frame that waits for a choice.
         const fromOptions = [];
         el.querySelectorAll(sel('option')).forEach(option => parseDestinations(attr(option, 'option'), id)
-          .forEach(d => fromOptions.push({ ...d, kind: 'branch', from: 'option' })));
+          .forEach(d => fromOptions.push({ ...d, kind: 'branch', from: 'option', words: text(option) })));
         let number = 0;
         controls[id] = [...el.querySelectorAll([sel('to'), sel('action'), sel('needs-choice')].join(','))].map(control => {
           const kind = attr(control, 'kind');
           const outcomes = parseDestinations(attr(control, 'to'), id).map((d, i) =>
             ({ ...d, kind: i ? 'branch' : KINDS.includes(kind) ? kind : 'main', from: 'control' }));
           if (control.hasAttribute(P + 'needs-choice')) fromOptions.forEach(o => outcomes.push({ ...o }));
+          const part = control.closest(sel('when'));
           return {
             el: control, number: control.hasAttribute(P + 'action') ? ++number : null,
             label: attr(control, 'label') || text(control),
             action: attr(control, 'action') || '', requires: attr(control, 'requires') || '', outcomes,
+            shown: part && el.contains(part) ? (attr(part, 'when') || '').split(/\s+/).filter(Boolean) : [],
           };
         });
       });
@@ -621,7 +627,9 @@
     const out = ['# Build spec: "' + collapse(board.title) + '" (' + file + ')', '',
       'Build the screens listed under "To build", as the board shows them. The board\'s file is the reference '
       + 'for layout, wording and look; this text says what to build and how the screens connect. Every screen '
-      + 'is listed under "Screens", whatever its status, so you can see where each one leads.'];
+      + 'is listed under "Screens", whatever its status, so you can see where each one leads. A screen listed as '
+      + 'already built exists in the product: leave it as it is. Where a screen to build leads to one that is '
+      + 'not agreed yet, ask the owner what that control should do for now.'];
 
     const before = [];
     if (errors) before.push('- The board\'s check lists ' + plural(errors, 'error') + '. Fix the board first.');
@@ -633,7 +641,7 @@
       if (entry.approved && F[id].status === 'design') says.push('approved in the review, but the board\'s file still says design');
       const comment = collapse(entry.comment) ? 1 : 0, pins = entry.pins.length;
       if (comment || pins) says.push('the review on the board asks for a change ('
-        + [comment ? 'a comment on the screen' : '', pins ? plural(pins, 'comment') + ' on its elements' : ''].filter(Boolean).join(', ') + ')');
+        + [comment ? 'a comment on the screen' : '', pins ? plural(pins, 'line') + ' on its elements' : ''].filter(Boolean).join(', ') + ')');
       if (says.length) before.push('- ' + named(id) + ': ' + says.join('; ') + '.');
     });
     if (before.length > (errors ? 1 : 0)) before.push('- These come from the owner\'s review in the browser, which this text does not hold. '
@@ -658,7 +666,7 @@
       if (el.querySelector(sel('shot'))) out.push('On the board this screen is a picture, not markup.');
       const noteText = note ? collapse([...note.content.childNodes].map(fileText).join('')) : '';
       if (noteText) out.push('', noteText);
-      if (f.states.length) out.push('', 'States: ' + f.states.join(', '));
+      if (f.states.length) out.push('', 'States: ' + f.states.join(', ') + (f.states.length > 1 ? ' (the first is shown first)' : ''));
 
       // An option with a destination replaces a waiting control's own when it is chosen.
       const options = [...el.querySelectorAll(sel('option'))].map(o => ({
@@ -668,8 +676,7 @@
       if (controls.length) out.push('', 'Controls:');
       controls.forEach(c => {
         const own = c.outcomes.filter(o => o.from === 'control'), lines = [];
-        const shown = c.el.closest(sel('when'));
-        if (shown && el.contains(shown)) lines.push('Shown only in the state ' + (attr(shown, 'when') || '').split(/\s+/).filter(Boolean).map(s => '"' + s + '"').join(' or ') + '.');
+        if (c.shown.length) lines.push('Shown only in the state ' + c.shown.map(s => '"' + s + '"').join(' or ') + '.');
         const waits = c.el.hasAttribute(P + 'needs-choice');
         if (waits) {
           const n = parseInt(attr(c.el, 'needs-choice'), 10) || 1;
@@ -683,6 +690,7 @@
         fromOptions.forEach(o => o.outcomes.forEach(d => lines.push('Given "' + o.words + '" is chosen, when pressed, then ' + target(d, id) + '.')));
         own.forEach((d, i) => lines.push((i ? 'Or, when pressed' : fromOptions.length ? 'Otherwise, when pressed' : 'When pressed') + ', then ' + target(d, id)
           + (i || d.frame === id ? '' : d.kind === 'back' ? ' (a way back)' : d.kind === 'branch' ? ' (a branch off the main line)' : '') + '.'));
+        if (own.length > 1) lines.push('The markup does not say what decides between these outcomes; the note above may.');
         if (!own.length) lines.push(fromOptions.length ? 'Otherwise it leads to no other screen on the board.' : 'It leads to no other screen on the board.');
         out.push('- `' + c.el.localName + '`' + (collapse(c.label) ? ' "' + collapse(c.label) + '"' : '') + (c.number ? ' (number ' + c.number + ' on the board)' : '')
           + (collapse(c.action) ? ': ' + collapse(c.action) : ''), ...lines.map(l => '  - ' + l));
@@ -1234,7 +1242,7 @@
         const pins = draft && draft.id === id ? draft.pins : reviewStore.get(id).pins, shape = shapeOf(F[id].el, pins);
         pins.forEach((p, i) => {
           const el = shape.targets[i], words = collapse(p.wording);
-          if (el && words && !p.remove && el.children.length === 0) want.set(el, words);
+          if (el && words && !p.remove && onlyText(el)) want.set(el, words);
         });
         shape.orders.forEach(({ order }, parent) => {
           let i = 0;
@@ -2072,17 +2080,11 @@
         : '<path d="M1 5h13"' + (kind === 'back' ? ' stroke-dasharray="3 2"' : '') + '/><path d="M10.5 1.5 14 5l-3.5 3.5"/>';
       return svg;
     }
-    // The words on the option that leads to an outcome, so the line can name the choice.
-    function optionFor(f, o) {
-      const el = [...f.el.querySelectorAll(sel('option'))].find(option =>
-        parseDestinations(attr(option, 'option'), f.id).some(d => d.frame === o.frame && d.state === o.state));
-      return el ? fileText(el).trim().replace(/\s+/g, ' ') : '';
-    }
     function outcomeLine(f, o, first) {
       const stays = o.frame === f.id, line = make('div', 'proto-in-outcome');
       line.appendChild(glyph(stays ? 'stay' : o.kind));
       const words = add(line, 'div');
-      const option = o.from === 'option' ? optionFor(f, o) : '';
+      const option = o.from === 'option' ? o.words : '';
       const lead = o.from !== 'option' ? '' : option ? 'With “' + option + '” chosen, ' : 'After a choice, ';
       if (stays) words.append(lead ? lead + 'stays on this screen' : first ? 'Stays on this screen' : 'Or stays on this screen');
       else {
@@ -2175,8 +2177,7 @@
           else body.appendChild(outcomeLine(f, { frame: id, state: null, kind: 'main', from: 'control' }, true));
           if (c.requires) add(body, 'div', 'proto-in-requires proto-quiet', c.requires);
           // A control inside a part shown only in some states: the frame may not show its number now.
-          const part = c.el.closest(sel('when'));
-          if (part && f.el.contains(part)) add(body, 'div', 'proto-in-requires proto-quiet', 'Shown in state ' + (attr(part, 'when') || '').split(/\s+/).filter(Boolean).map(s => '“' + s + '”').join(' or '));
+          if (c.shown.length) add(body, 'div', 'proto-in-requires proto-quiet', 'Shown in state ' + c.shown.map(s => '“' + s + '”').join(' or '));
           const on = () => ui.highlight(id, c.number), off = () => ui.highlight(null);
           li.addEventListener('mouseenter', on);
           li.addEventListener('mouseleave', off);
@@ -2337,7 +2338,7 @@
           lost.append(changedMark(), make('span', '', 'No longer found on this screen'));
         }
         // A text field per thing said, or, while the entry is held back, the words as stored.
-        const text = el && el.children.length === 0 ? collapse(fileText(el)) : '';
+        const text = el && onlyText(el) ? collapse(fileText(el)) : '';
         const area = (label, className, value, placeholder, onInput) => {
           if (old) {
             if (collapse(value)) add(body, 'p', 'proto-in-pin-said', (label === 'New text' ? 'New text: ' : '') + collapse(value));

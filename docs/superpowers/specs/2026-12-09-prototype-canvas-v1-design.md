@@ -332,7 +332,7 @@ three groups (to build, already built, not agreed yet), `## Paths` and `## Scree
 
 It says only what the markup says. Status comes from the file; the review in the browser only adds
 a "Before you build" line for each screen where it disagrees with the file (approved there while the
-file says design, or a comment asking for a change), held-back entries left out, beside the check's
+file says design, or a comment or an element line asking for a change), held-back entries left out, beside the check's
 error count. Every screen text is the file's, never a previewed new text. The board's file stays the
 reference for layout, wording and look.
 
