@@ -751,6 +751,24 @@
     return api;
   }
 
+  // Text onto the clipboard; true once it is there. One chain for a missing clipboard, one that
+  // throws and one that refuses (a page opened from a file): then the text is shown selected instead.
+  function copyOut(anchorEl, text, what) {
+    return Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => true, () => {
+      const box = make('div', 'proto-top-copy');
+      const area = make('textarea', 'proto-top-area');
+      area.readOnly = true;
+      area.value = text;
+      area.rows = clamp(text.split('\n').length, 3, 12);
+      area.setAttribute('aria-label', 'The ' + what + ' as text');
+      box.append(make('div', 'proto-heading', 'Press Control+C to copy'),
+        make('p', 'proto-top-text', 'The browser did not let this page write to the clipboard. The ' + what + ' is selected below.'), area);
+      popover(anchorEl, box);
+      if (area.isConnected) area.select();
+      return false;
+    });
+  }
+
   function startCanvas() {
     const board = readBoard();
     const F = board.frames, ids = board.sections.flatMap(s => s.frames);
@@ -1879,25 +1897,13 @@
 
     let copied = 0;
     copyButton.addEventListener('click', () => {
-      const text = reviewText();
-      // One chain for a missing clipboard, one that throws and one that refuses (a page opened from a file).
-      Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => {
+      copyOut(copyButton, reviewText(), 'review').then(done => {
+        if (!done) return;
         copyButton.style.minWidth = copyButton.getBoundingClientRect().width + 'px';   // the button keeps its width while it answers
         copyWords.textContent = 'Copied';
         copyCount.hidden = true;
         clearTimeout(copied);
         copied = setTimeout(() => { copyWords.textContent = 'Copy review'; copyCount.hidden = false; }, 1600);
-      }, () => {
-        const box = make('div', 'proto-top-copy');
-        const area = make('textarea', 'proto-top-area');
-        area.readOnly = true;
-        area.value = text;
-        area.rows = clamp(text.split('\n').length, 3, 12);
-        area.setAttribute('aria-label', 'The review as text');
-        box.append(make('div', 'proto-heading', 'Press Control+C to copy'),
-          make('p', 'proto-top-text', 'The browser did not let this page write to the clipboard. The review is selected below.'), area);
-        popover(copyButton, box);
-        if (area.isConnected) area.select();
       });
     });
 
