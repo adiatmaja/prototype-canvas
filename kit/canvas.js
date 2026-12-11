@@ -741,11 +741,24 @@
   // A floating box beside its anchor, inside the shadow root. One is open at a time; Escape or a
   // press outside closes it; asking again for the anchor whose box is open closes it (a toggle).
   let shell = null, openPopover = null;
-  function popover(anchorEl, contentEl) {
+  const reachable = root => [...root.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])')]
+    .filter(x => !x.disabled && x.getClientRects().length);
+  function popover(anchorEl, contentEl, onClose) {
     const again = openPopover && openPopover.anchor === anchorEl;
     if (openPopover) openPopover.close();
     const el = make('div', 'proto-popover');
-    const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); api.close(); } };
+    const onKey = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); api.close(); return; }
+      // The box is last in the shell but hangs from its anchor: Tab out of it goes on from there.
+      const inside = reachable(el), at = inside.indexOf(shell.getRootNode().activeElement);
+      if (e.key !== 'Tab' || at < 0 || (e.shiftKey ? at > 0 : at < inside.length - 1)) return;
+      const around = reachable(shell).filter(x => !el.contains(x));
+      const next = e.shiftKey ? anchorEl : around[around.indexOf(anchorEl) + 1];
+      if (!next) return;
+      e.preventDefault();
+      api.close();
+      next.focus({ preventScroll: true });
+    };
     const onPress = e => { const path = e.composedPath(); if (!path.includes(el) && !path.includes(anchorEl)) api.close(); };
     const api = {
       anchor: anchorEl,
@@ -757,6 +770,7 @@
         window.removeEventListener('keydown', onKey, true);
         window.removeEventListener('pointerdown', onPress, true);
         if (hadFocus && anchorEl.isConnected && anchorEl.focus) anchorEl.focus({ preventScroll: true });
+        if (onClose) onClose();
       },
     };
     if (again || !shell) return api;
@@ -773,7 +787,7 @@
     el.classList.toggle('proto-up', !below);
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('pointerdown', onPress, true);
-    const first = el.querySelector('button, [href], input, textarea, select, [tabindex]');
+    const first = reachable(el)[0];   // a disabled control cannot take focus: it would be left on the anchor
     if (first) first.focus({ preventScroll: true });
     return api;
   }
