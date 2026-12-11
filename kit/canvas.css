@@ -501,6 +501,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-top-setting + .proto-top-setting { margin-top: 14px; }
 .proto-popover .proto-heading + .proto-top-setting { margin-top: .45em; }
 .proto-top-setting > input, .proto-top-setting > .proto-top-set { grid-area: 1 / 2 / span 2; }
+.proto-top-name + .proto-top-set { grid-row: 1; }   /* no quiet line: the name centres on its control */
 .proto-top-name { grid-column: 1; font-weight: 500; line-height: 1.4; }
 .proto-top-note { grid-column: 1; color: var(--proto-ink-3); font-size: 12px; line-height: 1.4; }
 
