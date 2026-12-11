@@ -752,8 +752,9 @@
       // The box is last in the shell but hangs from its anchor: Tab out of it goes on from there.
       const inside = reachable(el), at = inside.indexOf(shell.getRootNode().activeElement);
       if (e.key !== 'Tab' || at < 0 || (e.shiftKey ? at > 0 : at < inside.length - 1)) return;
-      const around = reachable(shell).filter(x => !el.contains(x));
-      const next = e.shiftKey ? anchorEl : around[around.indexOf(anchorEl) + 1];
+      const around = reachable(shell).filter(x => !el.contains(x)), from = around.indexOf(anchorEl);
+      // An anchor on a screen is outside the shell: forward, the browser's own order is left alone.
+      const next = e.shiftKey ? anchorEl : from < 0 ? null : around[from + 1];
       if (!next) return;
       e.preventDefault();
       api.close();
