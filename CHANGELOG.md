@@ -3,6 +3,17 @@
 Versions follow [Semantic Versioning](https://semver.org/). The public interface is the attribute
 contract in [`kit/README.md`](kit/README.md); every change to it gets a line here.
 
+## Unreleased
+
+- Arrows, Markers, the side panels' text size and the theme (now Light or Dark) open from one View
+  button; each setting applies at once, and the box stays open while you change several.
+- Zoom out, the zoom figure and zoom in share one track; a press on the figure fits the board to
+  the window, so the separate Fit button is gone. Each step is dimmed at its limit (3 % and 400 %).
+- Clear review is a bin, in the error colour while there is a review to clear; it asks first, as
+  before.
+- Tab out of a box the bar opens goes on to the control after the one that opened it.
+- The contract is unchanged.
+
 ## 0.6.0 (2026-12-13)
 
 - Canvas and Play stand in the middle of the top bar, or as near it as the tools leave room for;
