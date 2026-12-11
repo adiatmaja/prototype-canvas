@@ -621,7 +621,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 }
 .proto-right .proto-in-means { min-width: 0; overflow-wrap: break-word; }
 .proto-right .proto-in-counts .proto-status { margin-top: .225em; }
-.proto-right .proto-in-count { padding-left: 18px; font-weight: 650; text-align: right; }   /* 24 px or more clear of the words */
+.proto-right .proto-in-count { padding-left: 18px; font-weight: 650; text-align: right; }   /* with the gap, a clear column between the words and the count */
 .proto-right .proto-in-kinds > li { grid-template-columns: auto minmax(0, 1fr); }
 .proto-right .proto-in-kinds { display: block; margin-top: 0; margin-bottom: 1em; padding: 0; list-style: none; }
 .proto-right .proto-in-arrow { display: block; width: 2.6em; height: .92em; margin-top: .265em; color: var(--proto-mark); }
