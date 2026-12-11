@@ -390,9 +390,10 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
   min-width: fit-content; max-width: 100%;
 }
 /* Room on both sides, so Canvas and Play never read as one of the tools. The tools' side takes the
-   6 px the bar's left padding has over its right: the middle is then the window's own. */
-.proto-top > .proto-top-set { margin: 0 10px; }
-.proto-top > .proto-top-tools { margin-left: 6px; }
+   6 px the bar's left padding has over its right: the middle is then the window's own. The room
+   is the neighbours', so the pair ends flush with the tools when they stand on a line below. */
+.proto-top > .proto-top-main { margin-right: 10px; }
+.proto-top > .proto-top-tools { margin-left: 16px; }
 .proto-top-part { display: flex; align-items: center; gap: 8px; }
 .proto-top-part > .proto-switch + .proto-switch { margin-left: 8px; }
 .proto-top-title {
