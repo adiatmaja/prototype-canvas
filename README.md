@@ -47,7 +47,7 @@ A coding agent writes the board, you review it, and the review goes back to the 
                             └───────────────────┘
 ```
 
-| Hand-off | In the browser | From a script |
+| Step | In the browser | From a script |
 |---|---|---|
 | Check | The badge in the top bar counts the faults and lists each one | `window.protoCanvas.check()` |
 | Review | Select a screen, comment or approve, then press "Copy review" and paste it to the agent | `window.protoCanvas.review()` |
