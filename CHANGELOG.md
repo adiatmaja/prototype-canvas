@@ -16,6 +16,8 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
 - Clear review is a bin, in the error colour while there is a review to clear; it asks first, as
   before.
 - Tab out of a box the bar opens goes on to the control after the one that opened it.
+- A line under "Comment for the agent" says the comment goes to the agent when you press Copy
+  review.
 - The contract is unchanged.
 
 ## 0.6.0 (2026-12-13)
