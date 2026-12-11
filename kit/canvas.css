@@ -389,6 +389,10 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
   flex: 1 1 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 18px;
   min-width: fit-content; max-width: 100%;
 }
+/* Room on both sides, so Canvas and Play never read as one of the tools. The tools' side takes the
+   6 px the bar's left padding has over its right: the middle is then the window's own. */
+.proto-top > .proto-top-set { margin: 0 10px; }
+.proto-top > .proto-top-tools { margin-left: 6px; }
 .proto-top-part { display: flex; align-items: center; gap: 8px; }
 .proto-top-part > .proto-switch + .proto-switch { margin-left: 8px; }
 .proto-top-title {
