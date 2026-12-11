@@ -468,8 +468,8 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-top-figure { width: calc(2.6em + 32px); padding: 0; color: var(--proto-ink-2); }
 .proto-top-figure:hover { color: var(--proto-ink); }
 .proto-top-count { min-width: 1.9em; font-weight: 400; text-align: left; opacity: .8; }
-/* Clear review: a bin in the error colour while there is a review to clear (5.42, hover 4.75; dark 5.26 /
-   4.54); with none, the edge colour, as a lone sign holds 3:1 (3.96, dark 4.42) and dimmed ink does not. */
+/* Clear review: a bin in the error colour while there is a review to clear; with none, the edge
+   colour, because a lone sign must hold 3:1 on the bar and the dimmed ink of a disabled button does not. */
 .proto-top-bin { width: 2.15em; padding: 0; }
 .proto-top-bin:enabled { color: var(--proto-branch); }
 .proto-top-bin:disabled { color: var(--proto-edge); }
@@ -494,13 +494,12 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-top-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 1.25em .8em; }
 /* View: one setting a row, its name and a quiet line on the left, its control on the right. Grouped
    by space alone; a whole switch row is its label, so a press anywhere on it flips the switch. */
-.proto-top-view-box { width: 22em; max-width: 100%; padding-bottom: .9em; }
+.proto-top-view-box { width: 22em; max-width: 100%; padding: .9em 0; }
 .proto-top-setting {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1px 16px;
   min-height: 2.15em; margin: 0; padding: 0 1.25em; white-space: normal;
 }
 .proto-top-setting + .proto-top-setting { margin-top: 14px; }
-.proto-popover .proto-heading + .proto-top-setting { margin-top: .45em; }
 .proto-top-setting > input, .proto-top-setting > .proto-top-set { grid-area: 1 / 2 / span 2; }
 .proto-top-name + .proto-top-set { grid-row: 1; }   /* no quiet line: the name centres on its control */
 .proto-top-name { grid-column: 1; font-weight: 500; line-height: 1.4; }

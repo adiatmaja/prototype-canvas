@@ -2248,7 +2248,7 @@
 
     // Built once and moved into each box that opens, so sync() keeps it right while it is closed.
     const viewBox = make('div', 'proto-top-view-box');
-    viewBox.append(make('div', 'proto-heading', 'View'), arrows.label, markers.label, sizeRow, themeRow);
+    viewBox.append(arrows.label, markers.label, sizeRow, themeRow);
     const viewButton = button('', 'proto-top-view');
     viewButton.append(make('span', null, 'View'), sign('proto-top-chevron', '<path d="M4.5 6.5 8 10l3.5-3.5"/>'));
     viewButton.setAttribute('aria-haspopup', 'dialog');
