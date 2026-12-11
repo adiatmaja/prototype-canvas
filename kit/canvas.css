@@ -456,12 +456,17 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 }
 .proto-top-view[aria-expanded="true"] > .proto-top-chevron { transform: rotate(180deg); }
 
-/* A value that changes sits in a slot wide enough for its longest form, so nothing beside it moves. */
-.proto-top-step { width: 2.15em; padding: 0; }
-.proto-top-step > svg { width: 1.2em; height: 1.2em; }
-.proto-top-step > svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
-/* Centred between zoom out and zoom in, at least 16 px from each. */
-.proto-top-zoom { min-width: calc(3.1em + 16px); padding: 0 8px; color: var(--proto-ink-2); text-align: center; }
+/* Zoom out, the figure and zoom in share one track, as a set does, but each is an action: no thumb,
+   and the one pointed at takes the hover fill. */
+.proto-top-zoom { flex: none; display: inline-flex; padding: 2px; border-radius: calc(.62em + 2px); background: var(--proto-fill); }
+.proto-top-zoom > .proto-button { min-height: calc(2.15em - 4px); background: none; }
+.proto-top-zoom > .proto-button:hover:enabled { background: var(--proto-fill-2); }
+.proto-top-step { width: calc(2.15em - 4px); padding: 0; }
+.proto-top-step > svg { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+/* A value that changes sits in a slot wide enough for its longest form (400%), so nothing beside it
+   moves; its digits stand 16 px clear of the button on each side. */
+.proto-top-figure { width: calc(2.6em + 32px); padding: 0; color: var(--proto-ink-2); }
+.proto-top-figure:hover { color: var(--proto-ink); }
 .proto-top-count { min-width: 1.9em; font-weight: 400; text-align: left; opacity: .8; }
 .proto-top-alert { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--proto-branch); }
 

@@ -2268,11 +2268,14 @@
     };
     const zoomOut = step('Zoom out', '-', 0.8, '<path d="M3.5 8h9"/>');
     const zoomIn = step('Zoom in', '+', 1.25, '<path d="M3.5 8h9M8 3.5v9"/>');
-    const zoom = make('span', 'proto-top-zoom');
-    hint(zoom, 'Zoom: Control and scroll, or + and -');
-    const fitButton = button('Fit');
+    // The figure is the fit button: what the zoom is, and the one press that resets it.
+    const fitButton = button('', 'proto-top-figure');
     hint(fitButton, 'Fit to the window (Shift+1)');
     fitButton.addEventListener('click', () => ui.fit());
+    const zoom = make('div', 'proto-top-zoom');
+    zoom.setAttribute('role', 'group');
+    zoom.setAttribute('aria-label', 'Zoom');
+    zoom.append(zoomOut, fitButton, zoomIn);
 
     function sync() {
       const playing = ui.mode() === 'play', dark = ui.theme() === 'dark';
@@ -2291,7 +2294,9 @@
       sizeSet.style.setProperty('--proto-at', ui.textSize());
       themeButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(dark === (i === 1))));
       themeSet.style.setProperty('--proto-at', dark ? 1 : 0);
-      zoom.textContent = Math.round(ui.zoom() * 100) + '%';
+      const figure = Math.round(ui.zoom() * 100) + '%';
+      fitButton.textContent = figure;
+      fitButton.setAttribute('aria-label', 'Zoom ' + figure + ', fit to the window');
       // The camera clamps the zoom to 3 % and 400 %: at a limit its button can do nothing.
       zoomOut.disabled = ui.zoom() <= 0.03;
       zoomIn.disabled = ui.zoom() >= 4;
@@ -2368,7 +2373,7 @@
 
     const main = make('div', 'proto-top-main'), tools = make('div', 'proto-top-tools');
     main.append(title, role);
-    tools.append(viewButton, part(zoomOut, zoom, zoomIn, fitButton), badge, part(copyButton, clearButton));
+    tools.append(viewButton, zoom, badge, part(copyButton, clearButton));
     ui.top.append(main, modeSet, tools);
     sync();
     syncReview();
