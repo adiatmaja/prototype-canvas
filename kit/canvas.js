@@ -2200,18 +2200,28 @@
     const role = make('span', 'proto-top-role');
     role.setAttribute('role', 'status');
 
-    // ---------- What the canvas shows ----------
-    const toggle = (text, name, words) => {
-      const label = make('label', 'proto-switch'), input = make('input');
+    // ---------- View: what the canvas shows, the panels' text size, the theme ----------
+    // One setting a row: its name, a quiet line under it, its control on the right. Tooltips do not
+    // show inside a box, so the line carries the words a tooltip would; the switch keeps its own.
+    const setting = (tag, name, noteText) => {
+      const row = make(tag, 'proto-top-setting'), note = make('span', 'proto-top-note', noteText);
+      note.setAttribute('aria-hidden', 'true');   // inside a label it would join the switch's name
+      row.append(make('span', 'proto-top-name', name), note);
+      return { row, note };
+    };
+    const toggle = (text, name, words, noteText) => {
+      const { row, note } = setting('label', text, noteText), input = make('input');
+      row.classList.add('proto-switch');
       input.type = 'checkbox';
       input.setAttribute('role', 'switch');
       input.addEventListener('change', () => ui[name](input.checked));
-      label.append(input, text);
-      hint(label, words);   // after the append: the description goes on the switch itself
-      return { label, input };
+      row.prepend(input);
+      hint(row, words);   // after the prepend: the description goes on the switch itself
+      return { label: row, input, note };
     };
-    const arrows = toggle('Arrows', 'arrows', 'The arrows between screens');
-    const markers = toggle('Markers', 'markers', 'The numbers, question marks, comment pins and new texts on the screens; off, each screen is as its file has it');
+    const arrows = toggle('Arrows', 'arrows', 'The arrows between screens', 'Between the screens, on the canvas');
+    const markers = toggle('Markers', 'markers', 'The numbers, question marks, comment pins and new texts on the screens; off, each screen is as its file has it',
+      'Numbers, question marks, comment pins and new texts');
 
     const sizeButtons = ['Small', 'Medium', 'Large'].map((name, i) => {
       const b = button('');
@@ -2223,19 +2233,30 @@
     });
     const sizeSet = set('Text size of the side panels', ...sizeButtons);
     sizeSet.classList.add('proto-top-sizes');
+    const sizeRow = setting('div', 'Text size', 'In the side panels').row;
+    sizeRow.appendChild(sizeSet);
 
-    const themeButton = button('', 'proto-top-theme');
-    themeButton.addEventListener('click', () => ui.theme(ui.theme() === 'dark' ? 'light' : 'dark'));
+    const themeButtons = ['light', 'dark'].map(name => {
+      const b = button(name === 'dark' ? 'Dark' : 'Light');
+      b.addEventListener('click', () => ui.theme(name));
+      return b;
+    });
+    const themeSet = set('Theme', ...themeButtons);
+    const themeRow = make('div', 'proto-top-setting');
+    themeRow.append(make('span', 'proto-top-name', 'Theme'), themeSet);
 
-    const SUN = '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>';
-    const MOON = '<path d="M13.4 9.6A5.6 5.6 0 0 1 6.4 2.6a5.6 5.6 0 1 0 7 7z"/>';
-    const themeSign = sign('', '');
-    themeSign.setAttribute('fill', 'none');
-    themeSign.setAttribute('stroke', 'currentColor');
-    themeSign.setAttribute('stroke-width', '1.4');
-    themeSign.setAttribute('stroke-linecap', 'round');
-    themeSign.setAttribute('stroke-linejoin', 'round');
-    themeButton.appendChild(themeSign);
+    // Built once and moved into each box that opens, so sync() keeps it right while it is closed.
+    const viewBox = make('div', 'proto-top-view-box');
+    viewBox.append(make('div', 'proto-heading', 'View'), arrows.label, markers.label, sizeRow, themeRow);
+    const viewButton = button('', 'proto-top-view');
+    viewButton.append(make('span', null, 'View'), sign('proto-top-chevron', '<path d="M4.5 6.5 8 10l3.5-3.5"/>'));
+    viewButton.setAttribute('aria-haspopup', 'dialog');
+    viewButton.setAttribute('aria-expanded', 'false');
+    hint(viewButton, 'Arrows, markers, text size and theme');
+    viewButton.addEventListener('click', () => {
+      const open = popover(viewButton, viewBox, () => viewButton.setAttribute('aria-expanded', 'false'));
+      viewButton.setAttribute('aria-expanded', String(openPopover === open));
+    });
 
     const step = (label, keyName, factor, shapes) => {
       const b = button('', 'proto-top-step');
@@ -2264,13 +2285,12 @@
       arrows.input.disabled = playing;   // play draws no arrows
       arrows.label.classList.toggle('proto-top-off', playing);
       hint(arrows.label, playing ? 'Play draws no arrows' : 'The arrows between screens');
+      arrows.note.textContent = playing ? 'Play draws no arrows' : 'Between the screens, on the canvas';
       markers.input.checked = ui.markers();
       sizeButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(ui.textSize() === i)));
       sizeSet.style.setProperty('--proto-at', ui.textSize());
-      // The sign shows what a press gives; the name says it in words, and the tooltip shows them.
-      themeButton.setAttribute('aria-label', dark ? 'Light theme' : 'Dark theme');
-      hint(themeButton, dark ? 'Light theme' : 'Dark theme');
-      themeSign.innerHTML = dark ? SUN : MOON;
+      themeButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(dark === (i === 1))));
+      themeSet.style.setProperty('--proto-at', dark ? 1 : 0);
       zoom.textContent = Math.round(ui.zoom() * 100) + '%';
       // The camera clamps the zoom to 3 % and 400 %: at a limit its button can do nothing.
       zoomOut.disabled = ui.zoom() <= 0.03;
@@ -2348,8 +2368,7 @@
 
     const main = make('div', 'proto-top-main'), tools = make('div', 'proto-top-tools');
     main.append(title, role);
-    tools.append(part(arrows.label, markers.label), part(make('span', 'proto-top-label', 'Text'), sizeSet), themeButton,
-      part(zoomOut, zoom, zoomIn, fitButton), badge, part(copyButton, clearButton));
+    tools.append(viewButton, part(zoomOut, zoom, zoomIn, fitButton), badge, part(copyButton, clearButton));
     ui.top.append(main, modeSet, tools);
     sync();
     syncReview();
