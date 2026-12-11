@@ -2237,23 +2237,21 @@
     const sizeRow = setting('div', 'Text size', 'In the side panels').row;
     sizeRow.appendChild(sizeSet);
 
-    const themeButtons = ['light', 'dark'].map(name => {
-      const b = button(name === 'dark' ? 'Dark' : 'Light');
-      b.addEventListener('click', () => ui.theme(name));
-      return b;
-    });
-    const themeSet = set('Theme', ...themeButtons);
-    const themeRow = make('div', 'proto-top-setting');
-    themeRow.append(make('span', 'proto-top-name', 'Theme'), themeSet);
-
     // Built once and moved into each box that opens, so sync() keeps it right while it is closed.
     const viewBox = make('div', 'proto-top-view-box');
-    viewBox.append(arrows.label, markers.label, sizeRow, themeRow);
+    viewBox.append(arrows.label, markers.label, sizeRow);
     const viewButton = button('', 'proto-top-view');
     viewButton.append(make('span', null, 'View'), sign('proto-top-chevron', '<path d="M4.5 6.5 8 10l3.5-3.5"/>'));
     viewButton.setAttribute('aria-haspopup', 'dialog');
     viewButton.setAttribute('aria-expanded', 'false');
-    hint(viewButton, 'Arrows, markers, text size and theme');
+    hint(viewButton, 'Arrows, markers and text size');
+
+    // The sign shows what a press gives: the sun while dark, the moon while light.
+    const themeButton = button('', 'proto-plain proto-top-theme');
+    themeButton.addEventListener('click', () => ui.theme(ui.theme() === 'dark' ? 'light' : 'dark'));
+    const SUN = '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>';
+    const MOON = '<path d="M13.4 9.6A5.6 5.6 0 0 1 6.4 2.6a5.6 5.6 0 1 0 7 7z"/>';
+    const themeSign = themeButton.appendChild(sign('', ''));
     viewButton.addEventListener('click', () => {
       const open = popover(viewButton, viewBox, () => viewButton.setAttribute('aria-expanded', 'false'));
       viewButton.setAttribute('aria-expanded', String(openPopover === open));
@@ -2293,8 +2291,9 @@
       markers.input.checked = ui.markers();
       sizeButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(ui.textSize() === i)));
       sizeSet.style.setProperty('--proto-at', ui.textSize());
-      themeButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(dark === (i === 1))));
-      themeSet.style.setProperty('--proto-at', dark ? 1 : 0);
+      themeButton.setAttribute('aria-label', dark ? 'Light theme' : 'Dark theme');
+      hint(themeButton, dark ? 'Light theme' : 'Dark theme');
+      themeSign.innerHTML = dark ? SUN : MOON;
       const figure = Math.round(ui.zoom() * 100) + '%';
       fitButton.textContent = figure;
       fitButton.setAttribute('aria-label', 'Zoom ' + figure + ', fit to the window');
@@ -2377,7 +2376,7 @@
 
     const main = make('div', 'proto-top-main'), tools = make('div', 'proto-top-tools');
     main.append(title, role);
-    tools.append(viewButton, zoom, badge, part(copyButton, clearButton));
+    tools.append(part(viewButton, themeButton), zoom, badge, part(copyButton, clearButton));
     ui.top.append(main, modeSet, tools);
     sync();
     syncReview();

@@ -468,6 +468,8 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-top-figure { width: calc(2.6em + 32px); padding: 0; color: var(--proto-ink-2); }
 .proto-top-figure:hover { color: var(--proto-ink); }
 .proto-top-count { min-width: 1.9em; font-weight: 400; text-align: left; opacity: .8; }
+.proto-top-theme { width: 2.15em; padding: 0; }
+.proto-top-theme > svg { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 /* Clear review: a bin in the error colour while there is a review to clear; with none, the edge
    colour, because a lone sign must hold 3:1 on the bar and the dimmed ink of a disabled button does not. */
 .proto-top-bin { width: 2.15em; padding: 0; }
@@ -501,7 +503,6 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 }
 .proto-top-setting + .proto-top-setting { margin-top: 14px; }
 .proto-top-setting > input, .proto-top-setting > .proto-top-set { grid-area: 1 / 2 / span 2; }
-.proto-top-name + .proto-top-set { grid-row: 1; }   /* no quiet line: the name centres on its control */
 .proto-top-name { grid-column: 1; font-weight: 500; line-height: 1.4; }
 .proto-top-note { grid-column: 1; color: var(--proto-ink-3); font-size: 12px; line-height: 1.4; }
 
