@@ -468,10 +468,11 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-top-figure { width: calc(2.6em + 32px); padding: 0; color: var(--proto-ink-2); }
 .proto-top-figure:hover { color: var(--proto-ink); }
 .proto-top-count { min-width: 1.9em; font-weight: 400; text-align: left; opacity: .8; }
-/* Clear review: a bin in the error colour while there is a review to clear (5.42 on the ground and
-   4.75 on the hover fill; dark 5.26 / 4.54), the dimmed sign of any disabled button when there is none. */
+/* Clear review: a bin in the error colour while there is a review to clear (5.42, hover 4.75; dark 5.26 /
+   4.54); with none, the edge colour, as a lone sign holds 3:1 (3.96, dark 4.42) and dimmed ink does not. */
 .proto-top-bin { width: 2.15em; padding: 0; }
 .proto-top-bin:enabled { color: var(--proto-branch); }
+.proto-top-bin:disabled { color: var(--proto-edge); }
 .proto-top-bin > svg { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .proto-top-alert { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--proto-branch); }
 
