@@ -5,8 +5,12 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
 
 ## Unreleased
 
-- Arrows, Markers, the side panels' text size and the theme (now Light or Dark) open from one View
-  button; each setting applies at once, and the box stays open while you change several.
+- Arrows, Markers and the side panels' text size open from one View button; each setting applies
+  at once, and the box stays open while you change several. The theme is one button beside it,
+  its sun or moon showing what a press gives.
+- The legend has left the left panel, which now holds only Play as and the screens. With no screen
+  selected, the inspector gives each status its meaning beside its count, and "Moving around"
+  opens with the three kinds of arrow.
 - Zoom out, the zoom figure and zoom in share one track; a press on the figure fits the board to
   the window, so the separate Fit button is gone. Each step is dimmed at its limit (3 % and 400 %).
 - Clear review is a bin, in the error colour while there is a review to clear; it asks first, as
