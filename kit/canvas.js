@@ -2335,7 +2335,10 @@
     copyWords.setAttribute('aria-live', 'polite');
     copyButton.append(copyWords, copyCount);
     const COPY_HINT = 'Copy every comment and approval as text, to hand back to whoever builds the board';
-    const clearButton = button('Clear review', 'proto-plain');
+    const clearButton = button('', 'proto-plain proto-top-bin');
+    clearButton.setAttribute('aria-label', 'Clear review');
+    hint(clearButton, 'Clear review');
+    clearButton.appendChild(sign('', '<path d="M2.8 4.3h10.4M6.2 4.3V2.9h3.6v1.4M4.1 4.3l.6 8.5a1.1 1.1 0 0 0 1.1 1h4.4a1.1 1.1 0 0 0 1.1-1l.6-8.5M6.7 6.8v4.4M9.3 6.8v4.4"/>'));
     // Copy counts what goes into the text; Clear counts everything it removes, held back or not.
     const stored = () => Object.keys(reviewStore.all());
     const reviewed = () => stored().filter(id => !reviewStore.old(id)).length;
