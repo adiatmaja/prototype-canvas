@@ -3,6 +3,14 @@
 Versions follow [Semantic Versioning](https://semver.org/). The public interface is the attribute
 contract in [`kit/README.md`](kit/README.md); every change to it gets a line here.
 
+## Unreleased
+
+- Canvas and Play stand in the middle of the top bar, or as near it as the tools leave room for;
+  "Playing as" now follows the board's name, so nothing in the bar moves when play starts.
+- Zoom out and zoom in buttons sit either side of the zoom figure, before Fit; each is dimmed at
+  its limit (3 % and 400 %).
+- The contract is unchanged.
+
 ## 0.5.1 (2026-12-11)
 
 - While you choose an element to comment on, a drag on a screen's scrolling list scrolls it, as it

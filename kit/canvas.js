@@ -1868,6 +1868,16 @@
     themeSign.setAttribute('stroke-linejoin', 'round');
     themeButton.appendChild(themeSign);
 
+    const step = (label, keyName, factor, shapes) => {
+      const b = button('', 'proto-top-step');
+      b.setAttribute('aria-label', label);
+      hint(b, label + ' (' + keyName + ')');
+      b.appendChild(sign('', shapes));
+      b.addEventListener('click', () => ui.zoomBy(factor));
+      return b;
+    };
+    const zoomOut = step('Zoom out', '-', 0.8, '<path d="M3.5 8h9"/>');
+    const zoomIn = step('Zoom in', '+', 1.25, '<path d="M3.5 8h9M8 3.5v9"/>');
     const zoom = make('span', 'proto-top-zoom');
     hint(zoom, 'Zoom: Control and scroll, or + and -');
     const fitButton = button('Fit');
@@ -1893,6 +1903,9 @@
       hint(themeButton, dark ? 'Light theme' : 'Dark theme');
       themeSign.innerHTML = dark ? SUN : MOON;
       zoom.textContent = Math.round(ui.zoom() * 100) + '%';
+      // The camera clamps the zoom to 3 % and 400 %: at a limit its button can do nothing.
+      zoomOut.disabled = ui.zoom() <= 0.03;
+      zoomIn.disabled = ui.zoom() >= 4;
     }
     ['mode', 'zoom', 'theme'].forEach(type => ui.on(type, sync));
 
@@ -1965,10 +1978,10 @@
     });
 
     const main = make('div', 'proto-top-main'), tools = make('div', 'proto-top-tools');
-    main.append(title, modeSet, role);
+    main.append(title, role);
     tools.append(part(arrows.label, markers.label), part(make('span', 'proto-top-label', 'Text'), sizeSet), themeButton,
-      part(zoom, fitButton), badge, part(copyButton, clearButton));
-    ui.top.append(main, tools);
+      part(zoomOut, zoom, zoomIn, fitButton), badge, part(copyButton, clearButton));
+    ui.top.append(main, modeSet, tools);
     sync();
     syncReview();
   }

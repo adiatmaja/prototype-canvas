@@ -378,13 +378,17 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 /* ========================================================================== */
 /* D. Top bar */
 /* ========================================================================== */
-/* Two halves. The left one (name, Canvas and Play, the role being played) takes the room that is
-   left; the role's room is kept free in both modes, so a long name is cut the same way in each
-   and the role appears without moving a control. The right one keeps
-   its own width; in a window too narrow for both it moves to a second line whole. */
+/* Three groups: the name and the role being played, Canvas and Play, the tools. The two sides share
+   the room equally, so Canvas and Play stand in the middle; tools wider than their half take what
+   they need from the name's side. The role's room is kept free in both modes, so a long name is
+   cut the same way in each and the role appears without moving a control. In a window too narrow
+   for all three the tools move to a second line whole. */
 .proto-top { flex-wrap: wrap; gap: 8px 14px; padding: 8px 10px 8px 16px; }
-.proto-top-main { flex: 1 1 25em; display: flex; align-items: center; gap: 14px; min-width: 0; }
-.proto-top-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; max-width: 100%; }
+.proto-top-main { flex: 1 1 0; display: flex; align-items: center; gap: 14px; min-width: calc(11em + 14px); }
+.proto-top-tools {
+  flex: 1 1 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 18px;
+  min-width: fit-content; max-width: 100%;
+}
 .proto-top-part { display: flex; align-items: center; gap: 8px; }
 .proto-top-part > .proto-switch + .proto-switch { margin-left: 8px; }
 .proto-top-title {
@@ -418,9 +422,11 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-top-sizes > :nth-child(3) > span { font-size: 16px; }
 
 /* A value that changes sits in a slot wide enough for its longest form, so nothing beside it moves. */
-.proto-top-theme { width: 2.15em; padding: 0; }
-.proto-top-theme > svg { width: 1.2em; height: 1.2em; }
-.proto-top-zoom { min-width: 3.1em; color: var(--proto-ink-2); text-align: right; }
+.proto-top-theme, .proto-top-step { width: 2.15em; padding: 0; }
+.proto-top-theme > svg, .proto-top-step > svg { width: 1.2em; height: 1.2em; }
+.proto-top-step > svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+/* Centred between zoom out and zoom in, at least 16 px from each. */
+.proto-top-zoom { min-width: calc(3.1em + 16px); padding: 0 8px; color: var(--proto-ink-2); text-align: center; }
 .proto-top-count { min-width: 1.9em; font-weight: 400; text-align: left; opacity: .8; }
 .proto-top-alert { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--proto-branch); }
 
