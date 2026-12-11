@@ -2387,8 +2387,8 @@
   // ==========================================================================
   // 7. Left panel
   // ==========================================================================
-  // The way around the board: the play paths, every screen under its section, and what the marks
-  // and arrows mean. Names come from the board's markup, so they are set as text, never as HTML.
+  // The way around the board: the play paths and every screen under its section. Names come from
+  // the board's markup, so they are set as text, never as HTML.
   function renderLayers(ui) {
     const board = ui.board, F = board.frames;
     const drawn = (className, viewBox, shapes) => {
@@ -2440,27 +2440,6 @@
       });
     });
 
-    const legend = block('Legend');
-    const line = (mark, name, meaning) => {
-      const el = make('div', 'proto-left-line'), words = make('span', 'proto-left-words');
-      words.append(make('span', 'proto-left-term', name), make('span', 'proto-quiet', ' ' + meaning));
-      el.append(mark, words);
-      return el;
-    };
-    const arrow = (kind, dash) => drawn('proto-left-arrow' + kind, '0 0 34 12',
-      '<path d="M4 6H26" fill="none" stroke="currentColor" stroke-width="2"' + dash + '/>' +
-      '<circle cx="4" cy="6" r="2.5" fill="var(--proto-ground)" stroke="currentColor" stroke-width="1.5"/><path d="M25 2l7 4-7 4z" fill="currentColor"/>');
-    const statuses = make('div', 'proto-left-group'), arrows = make('div', 'proto-left-group proto-left-arrows');
-    statuses.append(
-      line(statusMark('design'), 'Design', 'still being worked out'),
-      line(statusMark('approved'), 'Approved', 'ready to build'),
-      line(statusMark('built'), 'Built', 'exists in the product'));
-    arrows.append(
-      line(arrow('', ''), 'Next screen', 'where a control leads'),
-      line(arrow(' proto-left-branch', ''), 'Branch', 'leaves the main line'),
-      line(arrow('', ' stroke-dasharray="4 3"'), 'Back', 'drawn while its screen is selected'));
-    legend.append(statuses, arrows);
-
     // The selected row is marked and kept in view. The panel has no size until the shell is shown;
     // then both boxes are empty and nothing moves.
     function follow(id) {
@@ -2500,6 +2479,12 @@
   function renderInspector(ui) {
     const board = ui.board, F = board.frames;
     const STATUS_WORDS = { design: 'Design', approved: 'Approved', built: 'Built' };
+    const STATUS_MEANS = { design: 'still being worked out', approved: 'ready to build', built: 'exists in the product' };
+    const meaning = (name, means) => {
+      const el = make('span', 'proto-in-means', name);
+      el.appendChild(make('span', 'proto-quiet', ' ' + means));
+      return el;
+    };
     const panel = make('div', 'proto-in');
     ui.right.appendChild(panel);
     let live = null;   // the parts of the selected frame's notes that are kept current in place
@@ -2560,7 +2545,7 @@
       const counts = add(block('Screens by status'), 'ul', 'proto-in-counts');
       STATUSES.forEach(status => {
         const li = add(counts, 'li');
-        li.append(statusMark(status), make('span', '', STATUS_WORDS[status]),
+        li.append(statusMark(status), meaning(STATUS_WORDS[status], STATUS_MEANS[status]),
           make('span', 'proto-in-count', ids.filter(id => F[id].status === status).length));
       });
       const approved = ids.filter(id => F[id].status === 'approved').length;
@@ -2578,6 +2563,21 @@
         setTimeout(() => { specWords.textContent = 'Copy build spec'; }, 1600);
       }));
       const how = block('Moving around');
+      // The arrows as the canvas draws them: a ring where they leave, a head where they arrive.
+      const arrow = (kind, dash) => {
+        const svg = document.createElementNS(SVG, 'svg');
+        svg.setAttribute('class', 'proto-in-arrow' + kind);
+        svg.setAttribute('viewBox', '0 0 34 12');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.innerHTML = '<path d="M4 6H26" fill="none" stroke="currentColor" stroke-width="2"' + dash + '/>' +
+          '<circle cx="4" cy="6" r="2.5" fill="var(--proto-ground)" stroke="currentColor" stroke-width="1.5"/><path d="M25 2l7 4-7 4z" fill="currentColor"/>';
+        return svg;
+      };
+      const kinds = add(how, 'ul', 'proto-in-kinds');
+      [[arrow('', ''), 'Next screen', 'where a control leads'],
+        [arrow(' proto-in-branch', ''), 'Branch', 'leaves the main line'],
+        [arrow('', ' stroke-dasharray="4 3"'), 'Back', 'drawn while its screen is selected'],
+      ].forEach(([drawing, name, means]) => add(kinds, 'li').append(drawing, meaning(name, means)));
       ['Click a screen to read its notes here. Click a button on it, or an arrow, to go where it leads.',
         'Drag or scroll to pan. Hold Control and scroll to zoom, or press + and -.',
         'Shift+1 fits the whole board, Shift+2 the selected screen. Escape deselects.',

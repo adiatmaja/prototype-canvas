@@ -509,8 +509,8 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 /* ========================================================================== */
 /* E. Left panel */
 /* ========================================================================== */
-/* Three blocks, each under its heading and parted by space alone: the play paths, the screens by
-   section, the legend. Everything is sized in em, so the three text sizes keep the same proportions. */
+/* Two blocks, each under its heading and parted by space alone: the play paths and the screens by
+   section. Everything is sized in em, so the three text sizes keep the same proportions. */
 .proto-left .proto-left-block { display: block; padding-bottom: .4em; }
 .proto-left .proto-left-block:last-child { padding-bottom: 1.8em; }   /* clears the fade below, so the last line stays readable */
 /* The panel scrolls on below its foot: what passes there fades out, as the notes do above the review box. */
@@ -539,19 +539,6 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-left .proto-heading + .proto-left-section { padding-top: .1em; }
 .proto-left .proto-left-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .proto-left .proto-row > .proto-changed { margin-left: auto; }   /* at the row's end, after the name */
-
-/* The legend is read, not pressed: plain lines. The marks of one group share a column, the status
-   marks standing where the rows above have theirs. */
-.proto-left .proto-left-group { display: block; }
-.proto-left .proto-left-group + .proto-left-group { margin-top: .7em; }
-.proto-left .proto-left-line { display: flex; align-items: flex-start; gap: .6em; padding: .22em 1.25em; color: var(--proto-ink); line-height: 1.35; }
-.proto-left .proto-left-term { font-weight: 600; }
-.proto-left .proto-left-line .proto-status { margin-top: .17em; }
-/* Beside its arrow while there is room for the words; under it in a narrow panel, at the full width. */
-.proto-left .proto-left-arrows .proto-left-line { flex-wrap: wrap; row-gap: .1em; }
-.proto-left .proto-left-arrows .proto-left-words { flex-basis: 8em; }
-.proto-left .proto-left-arrow { flex: none; width: 2.6em; height: .92em; margin-top: .22em; color: var(--proto-mark); }
-.proto-left .proto-left-arrow.proto-left-branch { color: var(--proto-branch); }
 
 
 /* ========================================================================== */
@@ -626,8 +613,18 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
   background: var(--proto-ink); color: var(--proto-ground); font-size: .85em; font-weight: 700; line-height: 1;
 }
 
-.proto-right .proto-in-counts > li { display: flex; align-items: center; gap: .6em; min-height: 2em; }
-.proto-right .proto-in-count { margin-left: auto; font-weight: 650; }
+/* A status and an arrow kind are read, not pressed: a mark, its name and what it means. A meaning that
+   wraps stays in its column, and the mark and the count stay level with its first line. */
+.proto-right .proto-in-counts > li, .proto-right .proto-in-kinds > li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 0 .6em; padding: .275em 0;
+}
+.proto-right .proto-in-means { min-width: 0; overflow-wrap: break-word; }
+.proto-right .proto-in-counts .proto-status { margin-top: .225em; }
+.proto-right .proto-in-count { padding-left: 18px; font-weight: 650; text-align: right; }   /* 24 px or more clear of the words */
+.proto-right .proto-in-kinds > li { grid-template-columns: auto minmax(0, 1fr); }
+.proto-right .proto-in-kinds { display: block; margin-top: 0; margin-bottom: 1em; padding: 0; list-style: none; }
+.proto-right .proto-in-arrow { display: block; width: 2.6em; height: .92em; margin-top: .265em; color: var(--proto-mark); }
+.proto-right .proto-in-arrow.proto-in-branch { color: var(--proto-branch); }
 
 /* The review box is the one part of the panel that stays: a hairline marks where the notes pass under it. */
 .proto-right .proto-in-review {
