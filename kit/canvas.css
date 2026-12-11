@@ -655,6 +655,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-right .proto-in-changed > .proto-heading { display: flex; align-items: center; gap: .5em; }
 .proto-right .proto-in-changed > .proto-heading > .proto-quiet { margin-left: -.2em; }
 .proto-right .proto-in-field { display: block; }
+.proto-right .proto-in-handoff { display: block; margin-top: .2em; padding-bottom: .1em; font-size: .93em; line-height: 1.4; }
 .proto-right .proto-in-review .proto-switch { white-space: normal; }   /* a narrow panel at the largest text */
 .proto-right .proto-in-comment {
   display: block; width: 100%; margin: 1.2em 0 .7em; padding: .55em .7em; border: 1px solid var(--proto-edge); border-radius: .62em;

@@ -2679,7 +2679,11 @@
       }
       const field = add(review, 'label', 'proto-in-field');
       add(field, 'span', 'proto-in-label', 'Comment for the agent');
+      // Nothing is sent from the page: without this line the box reads as leading nowhere.
+      const way = add(field, 'span', 'proto-in-handoff proto-quiet', 'Goes to the agent when you press Copy review.');
+      way.setAttribute('aria-hidden', 'true');   // inside the label it would join the box's name
       const box = add(field, 'textarea', 'proto-in-comment');
+      box.setAttribute('aria-description', way.textContent);
       box.rows = 3;
       box.placeholder = 'What should change on this screen?';
       box.value = entry.comment;
