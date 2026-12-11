@@ -2,14 +2,11 @@
 
 ## What the kit trusts
 
-A board is a page its author wrote, and the kit treats it that way: it runs in the same document as
-the screens, and it shows a frame's note with the markup the author gave it. Open a board from
-someone else as you would open any HTML file from them.
-
-The kit itself makes no network request and loads nothing from another origin. It keeps two things
-in the browser's local storage and nothing else: the review (comments and approvals), under a key
-that carries the board's own path, and how you set the view (theme, text size, panel widths and
-what is shown).
+| Subject | What the kit does |
+|---|---|
+| The board | Treats it as a page its author wrote: the kit runs in the same document as the screens and shows a frame's note with the markup the author gave it. Open a board from someone else as you would open any HTML file from them |
+| The network | Makes no request and loads nothing from another origin |
+| Local storage | Keeps two things and nothing else: the review (comments and approvals), under a key that carries the board's own path, and how you set the view (theme, text size, panel widths and what is shown) |
 
 ## Reporting a vulnerability
 
