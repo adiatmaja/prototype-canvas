@@ -26,13 +26,13 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-world { position: absolute; left: 0; top: 0; z-index: 1; width: 0; height: 0; margin: 0; padding: 0; border: 0; transform-origin: 0 0; }
 .proto-world.proto-smooth { transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
 .proto-on [data-proto-section] { display: contents; }
-/* The script places each frame, and Play shows one: a board rule such as .tl-screen.is-phone { display: flex }
-   weighs as much and loads later, so these win with !important. */
+/* The script places each frame, and Play shows one: a board rule such as
+   .tl-screen.is-phone.is-open { display: flex } weighs as much and loads later, so these win with !important. */
 .proto-on [data-proto-frame] { position: absolute !important; margin: 0 !important; }
 .proto-on [data-proto-frame].proto-skipped { display: none !important; }   /* no id, or an id already taken: the check reports it */
 .proto-play [data-proto-frame]:not(.proto-current) { display: none !important; }
 /* A phone screen in Play takes the corners of the phone body drawn around it. */
-.proto-play [data-proto-frame="phone"].proto-current { border-radius: 38px; }
+.proto-play [data-proto-frame="phone"].proto-current { border-radius: 38px !important; }
 @media (prefers-reduced-motion: reduce) { .proto-world.proto-smooth { transition: none; } }
 
 
