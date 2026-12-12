@@ -325,9 +325,11 @@
   const reviewStore = (() => {
     const KEY = 'proto-canvas:review:' + location.pathname;
     const listeners = [];
-    let memory = {};
-    try { memory = JSON.parse(localStorage.getItem(KEY)); } catch { memory = null; }
-    if (!memory || typeof memory !== 'object' || Array.isArray(memory)) memory = {};
+    // Entries are looked up by frame id, and an id may be any name: "constructor" must find nothing.
+    const bare = entries => Object.assign(Object.create(null), entries);
+    let memory = null;
+    try { memory = JSON.parse(localStorage.getItem(KEY)); } catch { /* unreadable: start empty */ }
+    memory = bare(memory && typeof memory === 'object' && !Array.isArray(memory) ? memory : {});
     const save = () => {
       try { localStorage.setItem(KEY, JSON.stringify(memory)); } catch { /* kept for this visit only */ }
       listeners.forEach(fn => fn());
@@ -347,8 +349,8 @@
         const entry = memory[id];
         return !!(entry && entry.mark && prints.has(id) && entry.mark !== prints.get(id));
       },
-      all: () => JSON.parse(JSON.stringify(memory)),
-      clear() { memory = {}; save(); },
+      all: () => bare(JSON.parse(JSON.stringify(memory))),
+      clear() { memory = bare(); save(); },
       onChange(fn) { listeners.push(fn); },
     };
   })();
