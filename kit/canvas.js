@@ -1136,13 +1136,20 @@
     const rel = c => { const s = startOf(c), p = pos[c.from], z = size[c.from];
       return s ? { x: s.x + s.w / 2 - p.x, y: clamp(s.y + s.h / 2 - p.y, 4, z.h - 4) } : { x: z.w / 2, y: z.h / 2 }; };
     const band = r => ({ top: -NAME_H, bottom: rowBottom(r) - rows[r].y });   // in the row's own units
-    const slotRange = id => [40, Math.min(size[id].h, 900) - 40];
+    // Where a line may enter a side: clear of the frame's top and bottom by a phone's screen corner (38)
+    // and a head's width at the zoom NAME_K, so no head sits on a corner.
+    const EDGE = 38 + 11 / NAME_K, slotRange = id => [EDGE, Math.min(size[id].h, 900) - EDGE];
+    // A line to the frame next door enters level with its control; where that is too near a corner it
+    // turns by a step deep enough to read as a turn (STEP), never by a kink.
+    const STEP = 2 * CORNER, entryOf = (y, lo, hi) => (y < lo ? Math.min(hi, y + STEP) : y > hi ? Math.max(lo, y - STEP) : y);
     // Each trunk's route, from where the controls stand as the board opens (a control not shown
     // counts as the middle of its frame). Run by layout(): it widens the gaps and the rows it needs.
     function routeArrows() {
       trunkSides();
       entrySlots();
-      columns(gapTracks());
+      const ends = gapTracks();
+      straighten();
+      columns(ends);
       rowLanes();
     }
     // Which side each trunk leaves and enters by, and the gaps between rows it runs along.
@@ -1166,7 +1173,7 @@
       // A line to the frame next door runs straight when it is the only one between the two and no
       // control of the destination leaves level with it; else it gets a place of its own.
       trunks.forEach(t => {
-        const y = t.adjacent && clamp(t.ys[0], ...slotRange(t.to));
+        const y = t.adjacent && entryOf(t.ys[0], ...slotRange(t.to));
         t.fixed = !t.adjacent || t.conns.length > 1 || trunks.some(q => q !== t && ((q.adjacent && q.from === t.from && q.to === t.to) ||
           (q.from === t.to && q.right === t.inRight && q.ys.some(v => Math.abs(v - y) < LANE))));
       });
@@ -1181,25 +1188,31 @@
       const mean = t => t.ys.reduce((a, b) => a + b, 0) / t.ys.length;
       // Lines that cross a whole gap between neighbours, either way, keep apart too.
       const across = new Map(), pair = t => [t.from, t.to].sort().join(' ');
-      trunks.forEach(t => { if (!t.fixed) across.set(pair(t), [...(across.get(pair(t)) || []), [clamp(t.ys[0], ...slotRange(t.to)), t]]); });
+      trunks.forEach(t => { if (!t.fixed) across.set(pair(t), [...(across.get(pair(t)) || []), [entryOf(t.ys[0], ...slotRange(t.to)), t]]); });
       // Returns the lines that found no free place on this side.
       const place = list => {
         const T = list[0].to, rt = rowOf[T], [lo, hi] = slotRange(T), side = list[0].inRight, crowded = [];
         const taken = trunks.filter(t => t.from === T && t.right === side).flatMap(t => t.ys);
-        list.filter(t => !t.fixed).forEach(t => { taken.push(clamp(t.ys[0], lo, hi)); });
+        list.filter(t => !t.fixed).forEach(t => { taken.push(entryOf(t.ys[0], lo, hi)); });
         const entering = list.filter(t => t.fixed), edge = side ? pos[T].x + size[T].w : pos[T].x, far = t => Math.abs(mid(t.from) - edge);
         const above = entering.filter(t => !t.adjacent && t.gIn < rt).sort((p, q) => far(p) - far(q));
         const below = entering.filter(t => !t.adjacent && t.gIn >= rt).sort((p, q) => far(q) - far(p));
         const step = Math.min(3 * LANE, (hi - lo) / Math.max(1, entering.length - 1));
         above.forEach((t, j) => { t.slot = lo + j * step; });
         below.forEach((t, j) => { t.slot = hi - (below.length - 1 - j) * step; });
-        entering.filter(t => t.adjacent).forEach(t => { t.slot = clamp(mean(t), lo, hi); });
+        entering.filter(t => t.adjacent).forEach(t => { t.slot = entryOf(mean(t), lo, hi); });
+        // A line next door enters among its controls' heights or a STEP from the farthest of them; on a
+        // side so full that no such place is free, at the nearest free place (a small step, never a line
+        // on another).
+        const level = (t, y) => !t.adjacent || (y > Math.min(...t.ys) - 0.5 && y < Math.max(...t.ys) + 0.5) || t.ys.some(v => Math.abs(v - y) >= STEP);
         entering.forEach(t => {
           const near = taken.concat(t.adjacent ? (across.get(pair(t)) || []).filter(q => q[1] !== t).map(q => q[0]) : []);
           let free = false;
-          for (let j = 0; j < 2 * (hi - lo) / LANE && !free; j++) {
-            const y = t.slot + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * LANE;
-            if (y >= lo && y <= hi && near.every(q => Math.abs(q - y) >= LANE)) { t.slot = y; free = true; }
+          for (const strict of [true, false]) {
+            for (let j = 0; j < 2 * (hi - lo) / LANE && !free; j++) {
+              const y = t.slot + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * LANE;
+              if (y >= lo && y <= hi && (!strict || level(t, y)) && near.every(q => Math.abs(q - y) >= LANE)) { t.slot = y; free = true; }
+            }
           }
           if (!free) crowded.push(t);
           taken.push(t.slot);
@@ -1222,16 +1235,16 @@
         const sideA = t.right ? -1 : 1, sideT = t.inRight ? -1 : 1;   // where the frame lies, seen from its gap
         if (t.adjacent) {
           t.ty = t.fixed ? t.slot : null;
-          const ty = t.ty ?? clamp(t.ys[0], ...slotRange(T));
+          const ty = t.ty ?? entryOf(t.ys[0], ...slotRange(T));
           t.out = { lo: Math.min(...t.ys, ty), hi: Math.max(...t.ys, ty), conns: [...t.ys.map(y => [y, sideA]), [ty, sideT]], group: t.group };
           vgap(ra, Math.max(idx[A], idx[T])).segs.push(t.out);
           return;
         }
         const b = band(ra), up = t.gOut < ra, bT = band(rt), upT = t.gIn < rt;
-        t.out = { lo: up ? b.top : Math.min(...t.ys), hi: up ? Math.max(...t.ys) : b.bottom, conns: t.ys.map(y => [y, sideA]), group: t.group };
-        vgap(ra, idx[A] + (t.right ? 1 : 0)).segs.push(t.out);
-        t.in = { lo: upT ? bT.top : t.slot, hi: upT ? t.slot : bT.bottom, conns: [[t.slot, sideT]], group: t.group };
-        vgap(rt, idx[T] + (t.inRight ? 1 : 0)).segs.push(t.in);
+        t.out = { lo: up ? b.top : Math.min(...t.ys), hi: up ? Math.max(...t.ys) : b.bottom, conns: t.ys.map(y => [y, sideA]), group: t.group, gap: vgap(ra, idx[A] + (t.right ? 1 : 0)) };
+        t.out.gap.segs.push(t.out);
+        t.in = { lo: upT ? bT.top : t.slot, hi: upT ? t.slot : bT.bottom, conns: [[t.slot, sideT]], group: t.group, gap: vgap(rt, idx[T] + (t.inRight ? 1 : 0)) };
+        t.in.gap.segs.push(t.in);
       });
       // A gap between two frames is as wide as its tracks need (ELK's routing width), never narrower than GAP.
       vgaps.forEach(g => {
@@ -1251,10 +1264,26 @@
       };
       trunks.forEach(t => {
         const A = t.from, T = t.to;
-        t.X = trackX(rowOf[A], t.adjacent ? Math.max(idx[A], idx[T]) : idx[A] + (t.right ? 1 : 0), t.out.rank);
-        if (!t.adjacent) t.inX = trackX(rowOf[T], idx[T] + (t.inRight ? 1 : 0), t.in.rank);
+        t.out.x = t.X = trackX(rowOf[A], t.adjacent ? Math.max(idx[A], idx[T]) : idx[A] + (t.right ? 1 : 0), t.out.rank);
+        if (!t.adjacent) t.in.x = t.inX = trackX(rowOf[T], idx[T] + (t.inRight ? 1 : 0), t.in.rank);
       });
       return ends;
+    }
+    // Two vertical stretches of one line closer than a STEP read as a kink. Across one gap between
+    // rows they keep one track, where that place is free in the gap that takes it.
+    const near = (a, b) => Math.abs(a - b) >= 0.5 && Math.abs(a - b) < STEP;
+    function straighten() {
+      const freeAt = (seg, x) => {
+        const g = seg.gap, L = rows[g.r].frames[g.i - 1], R = rows[g.r].frames[g.i];
+        if ((L && x < pos[L].x + size[L].w + nameOut[L] + CLEAR) || (R && x > pos[R].x - CLEAR)) return false;
+        return g.segs.every(q => q === seg || (q.group && seg.group && q.group !== seg.group) ||
+          Math.abs(q.x - x) >= LANE || q.lo > seg.hi + LANE || seg.lo > q.hi + LANE);
+      };
+      trunks.forEach(t => {
+        if (t.adjacent || t.gOut !== t.gIn || !near(t.X, t.inX)) return;
+        if (freeAt(t.in, t.X)) t.in.x = t.inX = t.X;
+        else if (freeAt(t.out, t.inX)) t.out.x = t.X = t.inX;
+      });
     }
     function columns(ends) {
       const rightEnd = r => { const f = rows[r].frames, id = f[f.length - 1]; return pos[id].x + size[id].w + nameOut[id] + CLEAR; };
@@ -1277,7 +1306,12 @@
         const cost = x => Math.abs(x - t.X) + Math.abs(x - t.inX), dir = cost(right) <= cost(left) ? 1 : -1;
         const g1 = Math.min(t.gOut, t.gIn), g2 = Math.max(t.gOut, t.gIn);
         let x = dir > 0 ? right : left;
-        while (placed[dir].some(p => Math.abs(p.x - x) < LANE && p.g1 <= g2 && g1 <= p.g2)) x += dir * END;
+        // A column level with the line's own track, where that already stands beyond the rows, or else
+        // a STEP or more from both tracks, so it turns by no kink.
+        const clear = v => !placed[dir].some(p => Math.abs(p.x - v) < LANE && p.g1 <= g2 && g1 <= p.g2) && !near(v, t.X) && !near(v, t.inX);
+        const level = [t.X, t.inX].find(v => dir * (v - x) >= 0 && dir * (v - x) < STEP && clear(v));
+        if (level !== undefined) x = level;
+        while (!clear(x)) x += dir * END;
         placed[dir].push({ x, g1, g2 });
         t.colX = x;
       });
@@ -1350,7 +1384,7 @@
         const s = startOf(c);
         if (!s) return;
         const sy = clamp(s.y + s.h / 2, A.y + 4, A.y + A.h - 4), x0 = s.unseen ? edge : clamp(t.right ? s.x + s.w : s.x, A.x, A.x + A.w);
-        const ty = typeof t.ty === 'number' ? T.y + t.ty : clamp(sy, T.y + 40, T.y + Math.min(T.h, 900) - 40);
+        const ty = typeof t.ty === 'number' ? T.y + t.ty : T.y + entryOf(sy - T.y, ...slotRange(t.to));
         const tail = t.adjacent ? [{ x: t.X, y: ty }, { x: t.edgeT, y: ty }] : t.tail;
         starts.push({ c, sy, x0, tail, turn: Math.sign(tail[0].y - sy), reach: Math.abs(tail[0].y - sy) });
       });
