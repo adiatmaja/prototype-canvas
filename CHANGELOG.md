@@ -28,6 +28,13 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
 - In Play the state buttons above a screen are no longer cut by the top bar when they take more
   than one row: the screen is fitted below them. Above a phone they may run past its right edge
   into the free space, so seven long state names take two rows, not four.
+- Arrows no longer run over a screen or its state buttons: they leave and enter by a screen's
+  side and keep to the space between screens, which widens to hold its lines. A screen's name is
+  kept clear at 40 % zoom and above; further out the name, drawn at a fixed size, may still
+  cover the end of a line.
+- Arrows are gathered and ordered: a screen's controls that lead to one screen share one line,
+  each line keeps a track of its own, a head keeps off a screen's corner, and nothing moves when
+  a state, a scroll or a selection changes.
 - The contract keeps every name. `kit/README.md` now states what `data-proto-needs-input` already
   took: a CSS selector inside the frame, for one field or several, of which every shown one must
   hold text. "Outside the frames" gains a row for an icon sprite.

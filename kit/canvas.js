@@ -941,6 +941,7 @@
     // ---------- Sections and where each frame stands ----------
     // A section is a row of frames in document order; a frame with data-proto-below is a side
     // screen and sits in a second row under the frame it names, so the main path reads left to right.
+    // The spacings are floors: a gap the arrows need wider is widened (the arrow rules below).
     const GAP = 280, ROW_GAP = 360, SECTION_GAP = 520, PAD = 140, BEZEL = 14;
     const pos = Object.create(null), size = Object.create(null);
     const frameBox = id => ({ x: pos[id].x, y: pos[id].y, w: size[id].w, h: size[id].h });
@@ -956,31 +957,52 @@
       const b = board.sections.map(sectionBox), x = Math.min(...b.map(q => q.x)), y = Math.min(...b.map(q => q.y)) - 60;
       return { x, y, w: Math.max(...b.map(q => q.x + q.w)) - x, h: Math.max(...b.map(q => q.y + q.h)) - y };
     }
+    // The rows from top to bottom: a section's main row, then its side row. Each row keeps the width
+    // of the gap before each frame and the room its arrows need above it; both start at the floors.
+    let rows = [];
+    const rowOf = Object.create(null), idx = Object.create(null), nameOut = Object.create(null);
+    const rowTop = r => rows[r].y - NAME_H;
+    const rowBottom = r => Math.max(...rows[r].frames.map(id => pos[id].y + size[id].h + statesHeight(id)));
+    function buildRows() {
+      rows = [];
+      board.sections.forEach(s => {
+        const isSide = id => F[id].below && F[id].below !== id;
+        const main = s.frames.filter(id => !isSide(id)), side = s.frames.filter(isSide);
+        [main, side].forEach((frames, n) => {
+          if (frames.length) rows.push({ section: s, frames, side: !!n, first: !n || !main.length, gaps: frames.map(() => GAP), need: 0 });
+        });
+      });
+      rows.forEach((row, r) => row.frames.forEach((id, i) => { rowOf[id] = r; idx[id] = i; }));
+    }
+    function positions() {
+      for (const id in pos) delete pos[id];
+      rows.forEach((row, r) => {
+        let y = !r ? 0 : row.first ? (b => b.y + b.h + SECTION_GAP + PAD)(sectionBox(rows[r - 1].section)) : rowBottom(r - 1);
+        if (row.side) y += ROW_GAP;
+        if (r) y = Math.max(y, rowBottom(r - 1) + row.need);
+        let end = -Infinity;
+        row.frames.forEach((id, i) => {
+          const parent = row.side && pos[F[id].below];
+          const x = row.side ? Math.max(parent ? parent.x : 0, end + row.gaps[i]) : i ? end + row.gaps[i] : 0;
+          pos[id] = { x, y };
+          end = x + size[id].w;
+        });
+        row.y = y;
+      });
+    }
     function layout() {
+      // Names are measured before place() caps them, at the zoom the camera has before the first fit.
+      const k = parseFloat(getComputedStyle(over).getPropertyValue('--proto-k')) || 1;
       ids.forEach(id => {
         const el = F[id].el;
         size[id] = { w: el.offsetWidth || F[id].size[0], h: el.offsetHeight || F[id].size[1] };
         if (parts[id].states) parts[id].states.style.width = size[id].w + 'px';
+        const shown = Math.min(parts[id].name.offsetWidth * k / NAME_K, size[id].w + GAP - 8 / NAME_K);
+        nameOut[id] = Math.max(0, shown - size[id].w);   // how far the name reaches past its frame at the zoom NAME_K
       });
-      let y = 0;
-      board.sections.forEach(s => {
-        const isSide = id => F[id].below && F[id].below !== id;
-        const main = s.frames.filter(id => !isSide(id)), side = s.frames.filter(isSide);
-        let x = 0;
-        main.forEach(id => { pos[id] = { x, y }; x += size[id].w + GAP; });
-        if (side.length) {
-          const y2 = y + Math.max(0, ...main.map(id => size[id].h + statesHeight(id))) + ROW_GAP;
-          let end = -Infinity;
-          side.forEach(id => {
-            const parent = pos[F[id].below];
-            const x2 = Math.max(parent ? parent.x : 0, end + GAP);
-            pos[id] = { x: x2, y: y2 };
-            end = x2 + size[id].w;
-          });
-        }
-        const b = sectionBox(s);
-        y = b.y + b.h + SECTION_GAP + PAD;
-      });
+      buildRows();
+      positions();
+      routeArrows();
       ids.forEach(id => { F[id].el.style.left = pos[id].x + 'px'; F[id].el.style.top = pos[id].y + 'px'; });
       shell.querySelectorAll('.proto-section, .proto-section-name').forEach(el => el.remove());
       board.sections.forEach(s => {
@@ -1012,16 +1034,33 @@
       if (body) phone.style.cssText = `left:${body.x - BEZEL}px;top:${body.y - BEZEL}px;width:${body.w + 2 * BEZEL}px;height:${body.h + 2 * BEZEL}px`;
     }
 
-    // ---------- Arrows: one per control per destination frame ----------
-    const conns = [];
-    ids.forEach(from => board.controls[from].forEach(control => {
-      const seen = new Set();
-      control.outcomes.forEach(o => {
-        if (o.frame === from || !F[o.frame] || seen.has(o.frame)) return;
-        seen.add(o.frame);
-        conns.push({ from, to: o.frame, control, kind: o.kind });
-      });
-    }));
+    // ---------- Arrows: one per control per destination, gathered in trunks ----------
+    // Arrow rules (layered orthogonal routing; docs/research/arrow-routing.md):
+    // 1. A line leaves and enters a frame by a side and runs only in the gaps between frames and
+    //    rows, so it never crosses a frame, a name (down to the zoom NAME_K) or a state switch.
+    // 2. Each stretch has its own track; a gap is widened to hold its tracks. A line that crosses a
+    //    row passes beyond its end. Tracks are ordered to cross less, never to lie on each other.
+    // 3. A frame's controls that lead to one frame as one kind of arrow share a trunk from its edge.
+    // 4. A skip along a row passes on the side its controls stand; back arrows of two frames share tracks.
+    // 5. All is decided as the board opens, from every arrow the markup declares: a state, scroll
+    //    or selection moves no frame and no other line, only a control's own stub.
+    // A corner of radius r strays 0.29 r inside its bend: CORNER keeps that under a lane, so a turning line
+    // never sweeps over the next track.
+    const LANE = 18, END = 2 * LANE, CLEAR = 60, CORNER = 3 * LANE, NAME_K = 0.4, NAME_H = 28 / NAME_K;
+    const trunks = [];
+    {
+      const byKey = new Map();
+      ids.forEach(from => board.controls[from].forEach(control => {
+        const seen = new Set();
+        control.outcomes.forEach(o => {
+          if (o.frame === from || !F[o.frame] || seen.has(o.frame)) return;
+          seen.add(o.frame);
+          const key = from + ' ' + o.frame + ' ' + o.kind;
+          if (!byKey.has(key)) { byKey.set(key, { from, to: o.frame, kind: o.kind, conns: [] }); trunks.push(byKey.get(key)); }
+          byKey.get(key).conns.push({ from, to: o.frame, control, kind: o.kind });
+        });
+      }));
+    }
 
     // An element's box in world units. Measured against its own frame's box on screen, so a camera
     // that is still moving cannot skew it. Null when the element is not rendered.
@@ -1044,145 +1083,310 @@
       return w;
     }
     const inView = (r, w) => r.x + r.w / 2 >= w.x - 1 && r.x + r.w / 2 <= w.x + w.w + 1 && r.y + r.h / 2 >= w.y - 1 && r.y + r.h / 2 <= w.y + w.h + 1;
+    // Where a control's line starts. A control scrolled out of view sends it from the frame's edge,
+    // level with where the control left the view.
+    function startOf(c) {
+      const s = rectIn(c.from, c.control.el);
+      if (!s) return null;
+      const w = windowOf(c.from, c.control.el);
+      return inView(s, w) ? s : { x: s.x, y: clamp(s.y + s.h / 2, w.y + 40, w.y + w.h - 40), w: s.w, h: 0, unseen: true };
+    }
 
-    // Arrow rules, the same for every frame:
-    // 1. Soft curves along a fixed route of gaps and lanes; an arrow never crosses another frame.
-    // 2. Destination next door (same row, no frame between): leave from the control's side, turn in
-    //    the middle of the gap, enter the destination's side.
-    // 3. Otherwise: leave flat to the frame's own edge, go up or down in the side gap (never across
-    //    the frame's own content) to the gap between rows and run along a lane there; with rows
-    //    between, change rows through an empty vertical channel; enter the destination's top or
-    //    bottom edge. Channels never pass through another section.
-    // 4. Every arrow has its own lane in a gap or channel (LANE apart), so lines never overlap, and
-    //    arrows that enter one edge are spread along it in the order of where they come from.
-    const LANE = 18, CORNER = 220;
-    let bands = [], boxes = [], used = {};
-    const turn = key => (used[key] = (used[key] ?? -1) + 1);
-    const alt = n => (n % 2 ? 1 : -1) * Math.ceil(n / 2);   // 0, 1, -1, 2, -2 ...
-    function prepareBands() {
-      // The name above a frame counts as part of the frame.
-      boxes = ids.map(id => { const b = wideBox(id); return { id, ...b, y: b.y - 40, h: b.h + 40 }; });
-      bands = [];
-      [...boxes].sort((p, q) => p.y - q.y).forEach(b => {
-        const last = bands[bands.length - 1];
-        if (last && b.y <= last.b) last.b = Math.max(last.b, b.y + b.h); else bands.push({ a: b.y, b: b.y + b.h });
+    // The tracks of one gap (ELK's routing slots). A segment spans lo..hi along the gap; each of its
+    // conns is [where, side] with side -1 toward the lower coordinate. For each pair that can be seen
+    // together: the order that crosses fewer lines, never one that lays them on each other, and an
+    // order whenever they may meet (always, where controls move the ends). Cycles are broken greedily
+    // (Eades, Lin and Smyth); a segment takes the first track after all it must follow.
+    function assignTracks(segs, always) {
+      const n = segs.length, w = segs.map(() => new Map());
+      const cross = (a, b) => a.conns.filter(([p, s]) => s > 0 && p > b.lo - 1 && p < b.hi + 1).length +
+        b.conns.filter(([p, s]) => s < 0 && p > a.lo - 1 && p < a.hi + 1).length;
+      const meet = (a, b) => a.conns.some(([p, s]) => s > 0 && b.conns.some(([q, u]) => u < 0 && Math.abs(p - q) < LANE));
+      const cost = (a, b) => (meet(a, b) ? 1e6 : 0) + cross(a, b);
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        const a = segs[i], b = segs[j];
+        if (a.group && b.group && a.group !== b.group) continue;
+        const ab = cost(a, b), ba = cost(b, a);
+        if (ab < ba) w[i].set(j, ba - ab);
+        else if (ba < ab) w[j].set(i, ab - ba);
+        else if (always || ab || (a.lo < b.hi + LANE && b.lo < a.hi + LANE)) w[i].set(j, 0);
+      }
+      const rest = new Set(segs.keys()), head = [], tail = [];
+      const links = (i, out) => [...rest].filter(j => j !== i && (out ? w[i].has(j) : w[j].has(i)));
+      const weight = (i, out) => links(i, out).reduce((sum, j) => sum + (out ? w[i].get(j) : w[j].get(i)), 0);
+      while (rest.size) {
+        let moved = true;
+        while (moved) {
+          moved = false;
+          [...rest].forEach(i => { if (!links(i, true).length) { tail.unshift(i); rest.delete(i); moved = true; } });
+          [...rest].forEach(i => { if (!links(i, false).length) { head.push(i); rest.delete(i); moved = true; } });
+        }
+        let best = null, score = -Infinity;
+        rest.forEach(i => { const v = weight(i, true) - weight(i, false); if (v > score) { best = i; score = v; } });
+        if (best !== null) { head.push(best); rest.delete(best); }
+      }
+      const order = head.concat(tail), at = new Map(order.map((i, k) => [i, k])), next = segs.map(() => []), rank = segs.map(() => 0);
+      w.forEach((m, i) => m.forEach((_, j) => { next[i].push(j); next[j].push(i); }));
+      order.forEach(i => next[i].forEach(j => { if (at.get(j) > at.get(i)) rank[j] = Math.max(rank[j], rank[i] + 1); }));
+      segs.forEach((s, i) => { s.rank = rank[i]; });
+      return n ? Math.max(...rank) + 1 : 0;
+    }
+
+    const mid = id => pos[id].x + size[id].w / 2;
+    const rel = c => { const s = startOf(c), p = pos[c.from], z = size[c.from];
+      return s ? { x: s.x + s.w / 2 - p.x, y: clamp(s.y + s.h / 2 - p.y, 4, z.h - 4) } : { x: z.w / 2, y: z.h / 2 }; };
+    const band = r => ({ top: -NAME_H, bottom: rowBottom(r) - rows[r].y });   // in the row's own units
+    const slotRange = id => [40, Math.min(size[id].h, 900) - 40];
+    // Each trunk's route, from where the controls stand as the board opens (a control not shown
+    // counts as the middle of its frame). Run by layout(): it widens the gaps and the rows it needs.
+    function routeArrows() {
+      trunkSides();
+      entrySlots();
+      columns(gapTracks());
+      rowLanes();
+    }
+    // Which side each trunk leaves and enters by, and the gaps between rows it runs along.
+    function trunkSides() {
+      trunks.forEach(t => {
+        const A = t.from, T = t.to, ra = rowOf[A], rt = rowOf[T], dx = mid(T) - mid(A);
+        t.ys = t.conns.map(c => rel(c).y);
+        t.group = t.kind === 'back' ? A : null;
+        t.adjacent = ra === rt && Math.abs(idx[A] - idx[T]) === 1;
+        // Leave by the side facing the destination and enter by the side facing the source; straight
+        // above or below each other, both by the side of the control.
+        const aligned = ra !== rt && Math.abs(dx) < size[A].w / 2;
+        t.right = aligned ? rel(t.conns[0]).x >= size[A].w / 2 : dx > 0;
+        t.inRight = aligned ? t.right : dx < 0;
+        if (t.adjacent) return;
+        // Along its own row: by the gap on the side of the frame its controls stand in.
+        const low = t.ys.reduce((a, b) => a + b, 0) / t.ys.length > size[A].h / 2;
+        t.gOut = ra === rt ? (low ? ra : ra - 1) : rt > ra ? ra : ra - 1;
+        t.gIn = ra === rt ? t.gOut : rt > ra ? rt - 1 : rt;
+      });
+      // A line to the frame next door runs straight when it is the only one between the two and no
+      // control of the destination leaves level with it; else it gets a place of its own.
+      trunks.forEach(t => {
+        const y = t.adjacent && clamp(t.ys[0], ...slotRange(t.to));
+        t.fixed = !t.adjacent || t.conns.length > 1 || trunks.some(q => q !== t && ((q.adjacent && q.from === t.from && q.to === t.to) ||
+          (q.from === t.to && q.right === t.inRight && q.ys.some(v => Math.abs(v - y) < LANE))));
       });
     }
-    const bandOf = b => bands.findIndex(p => b.y >= p.a && b.y <= p.b);
-    // A horizontal lane in the gap below band g (g = -1: above the first band).
-    const laneIn = g => {
-      const n = turn('lane' + g);
-      if (g < 0) return bands[0].a - 60 - n * LANE;
-      if (g >= bands.length - 1) return bands[g].b + 60 + n * LANE;
-      return (bands[g].b + bands[g + 1].a) / 2 + alt(n) * LANE;
-    };
-    const sectionOf = id => board.sections.find(s => s.frames.includes(id));
-    const crossesOtherSection = (x, y1, y2, from, to) => board.sections.some(s => {
-      if (s === sectionOf(from) || s === sectionOf(to)) return false;
-      const b = sectionBox(s);
-      return x > b.x && x < b.x + b.w && Math.max(y1, y2) > b.y && Math.min(y1, y2) < b.y + b.h;
-    });
-    const clearColumn = (x, y1, y2) => boxes.every(b => x < b.x - 24 || x > b.x + b.w + 24 || Math.max(y1, y2) < b.y || Math.min(y1, y2) > b.y + b.h);
+    function entrySlots() {
+      const slots = new Map();
+      // Where lines enter a side: from above at its top, from below at its bottom, the nearest source
+      // nearest its own end so their tracks need not cross; a line next door level with its controls.
+      // Each keeps a track's width from the others and from the controls that leave by that side.
+      const sideOf = t => { const key = t.to + ' ' + t.inRight; if (!slots.has(key)) slots.set(key, []); return slots.get(key); };
+      trunks.forEach(t => sideOf(t).push(t));
+      const mean = t => t.ys.reduce((a, b) => a + b, 0) / t.ys.length;
+      // Lines that cross a whole gap between neighbours, either way, keep apart too.
+      const across = new Map(), pair = t => [t.from, t.to].sort().join(' ');
+      trunks.forEach(t => { if (!t.fixed) across.set(pair(t), [...(across.get(pair(t)) || []), [clamp(t.ys[0], ...slotRange(t.to)), t]]); });
+      // Returns the lines that found no free place on this side.
+      const place = list => {
+        const T = list[0].to, rt = rowOf[T], [lo, hi] = slotRange(T), side = list[0].inRight, crowded = [];
+        const taken = trunks.filter(t => t.from === T && t.right === side).flatMap(t => t.ys);
+        list.filter(t => !t.fixed).forEach(t => { taken.push(clamp(t.ys[0], lo, hi)); });
+        const entering = list.filter(t => t.fixed), edge = side ? pos[T].x + size[T].w : pos[T].x, far = t => Math.abs(mid(t.from) - edge);
+        const above = entering.filter(t => !t.adjacent && t.gIn < rt).sort((p, q) => far(p) - far(q));
+        const below = entering.filter(t => !t.adjacent && t.gIn >= rt).sort((p, q) => far(q) - far(p));
+        const step = Math.min(3 * LANE, (hi - lo) / Math.max(1, entering.length - 1));
+        above.forEach((t, j) => { t.slot = lo + j * step; });
+        below.forEach((t, j) => { t.slot = hi - (below.length - 1 - j) * step; });
+        entering.filter(t => t.adjacent).forEach(t => { t.slot = clamp(mean(t), lo, hi); });
+        entering.forEach(t => {
+          const near = taken.concat(t.adjacent ? (across.get(pair(t)) || []).filter(q => q[1] !== t).map(q => q[0]) : []);
+          let free = false;
+          for (let j = 0; j < 2 * (hi - lo) / LANE && !free; j++) {
+            const y = t.slot + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * LANE;
+            if (y >= lo && y <= hi && near.every(q => Math.abs(q - y) >= LANE)) { t.slot = y; free = true; }
+          }
+          if (!free) crowded.push(t);
+          taken.push(t.slot);
+          if (t.adjacent) across.set(pair(t), [...(across.get(pair(t)) || []).filter(q => q[1] !== t), [t.slot, t]]);
+        });
+        return crowded;
+      };
+      // A side its own controls fill (a long list) sends the lines it has no room for to the other side.
+      const crowded = [...slots.values()].flatMap(place).filter(t => !t.adjacent);
+      crowded.forEach(t => { sideOf(t).splice(sideOf(t).indexOf(t), 1); t.inRight = !t.inRight; sideOf(t).push(t); });
+      new Set(crowded.map(sideOf)).forEach(place);
+    }
+    // The vertical stretches next to the frames, and the width of each gap between two frames.
+    // Returns how many tracks a gap holds, by row and gap.
+    function gapTracks() {
+      const vgaps = new Map();
+      const vgap = (r, i) => { const key = r + ':' + i; if (!vgaps.has(key)) vgaps.set(key, { r, i, segs: [], n: 0 }); return vgaps.get(key); };
+      trunks.forEach(t => {
+        const A = t.from, T = t.to, ra = rowOf[A], rt = rowOf[T];
+        const sideA = t.right ? -1 : 1, sideT = t.inRight ? -1 : 1;   // where the frame lies, seen from its gap
+        if (t.adjacent) {
+          t.ty = t.fixed ? t.slot : null;
+          const ty = t.ty ?? clamp(t.ys[0], ...slotRange(T));
+          t.out = { lo: Math.min(...t.ys, ty), hi: Math.max(...t.ys, ty), conns: [...t.ys.map(y => [y, sideA]), [ty, sideT]], group: t.group };
+          vgap(ra, Math.max(idx[A], idx[T])).segs.push(t.out);
+          return;
+        }
+        const b = band(ra), up = t.gOut < ra, bT = band(rt), upT = t.gIn < rt;
+        t.out = { lo: up ? b.top : Math.min(...t.ys), hi: up ? Math.max(...t.ys) : b.bottom, conns: t.ys.map(y => [y, sideA]), group: t.group };
+        vgap(ra, idx[A] + (t.right ? 1 : 0)).segs.push(t.out);
+        t.in = { lo: upT ? bT.top : t.slot, hi: upT ? t.slot : bT.bottom, conns: [[t.slot, sideT]], group: t.group };
+        vgap(rt, idx[T] + (t.inRight ? 1 : 0)).segs.push(t.in);
+      });
+      // A gap between two frames is as wide as its tracks need (ELK's routing width), never narrower than GAP.
+      vgaps.forEach(g => {
+        g.n = assignTracks(g.segs, true);
+        const row = rows[g.r], L = row.frames[g.i - 1];
+        if (L && g.i < row.frames.length) row.gaps[g.i] = Math.max(GAP, nameOut[L] + 2 * CLEAR + (g.n - 1) * LANE);
+      });
+      positions();
+      const ends = (r, i) => (vgaps.get(r + ':' + i) || { n: 0 }).n;
+      const trackX = (r, i, rank) => {
+        const n = ends(r, i), L = rows[r].frames[i - 1], R = rows[r].frames[i];
+        if (!L) return pos[R].x - CLEAR - (n - 1 - rank) * END;
+        const a = pos[L].x + size[L].w + nameOut[L] + CLEAR;
+        if (!R) return a + rank * END;
+        const b = pos[R].x - CLEAR, s = n > 1 ? Math.min(END, (b - a) / (n - 1)) : 0;
+        return (a + b) / 2 + (rank - (n - 1) / 2) * s;
+      };
+      trunks.forEach(t => {
+        const A = t.from, T = t.to;
+        t.X = trackX(rowOf[A], t.adjacent ? Math.max(idx[A], idx[T]) : idx[A] + (t.right ? 1 : 0), t.out.rank);
+        if (!t.adjacent) t.inX = trackX(rowOf[T], idx[T] + (t.inRight ? 1 : 0), t.in.rank);
+      });
+      return ends;
+    }
+    function columns(ends) {
+      const rightEnd = r => { const f = rows[r].frames, id = f[f.length - 1]; return pos[id].x + size[id].w + nameOut[id] + CLEAR; };
+      // A line that crosses whole rows runs beyond their ends, past the tracks there, and outside
+      // any other section's sheet; columns that could meet stand a track apart.
+      const placed = { 1: [], [-1]: [] };
+      trunks.forEach(t => {
+        if (t.adjacent || t.gOut === t.gIn) return;
+        const ra = rowOf[t.from], rt = rowOf[t.to], own = [rows[ra].section, rows[rt].section];
+        let right = -Infinity, left = Infinity;
+        for (let r = Math.min(ra, rt) + 1; r < Math.max(ra, rt); r++) {
+          right = Math.max(right, rightEnd(r) + ends(r, rows[r].frames.length) * END);
+          left = Math.min(left, pos[rows[r].frames[0]].x - CLEAR - ends(r, 0) * END);
+          if (!own.includes(rows[r].section)) {
+            const s = sectionBox(rows[r].section);
+            right = Math.max(right, s.x + s.w + CLEAR);
+            left = Math.min(left, s.x - CLEAR);
+          }
+        }
+        const cost = x => Math.abs(x - t.X) + Math.abs(x - t.inX), dir = cost(right) <= cost(left) ? 1 : -1;
+        const g1 = Math.min(t.gOut, t.gIn), g2 = Math.max(t.gOut, t.gIn);
+        let x = dir > 0 ? right : left;
+        while (placed[dir].some(p => Math.abs(p.x - x) < LANE && p.g1 <= g2 && g1 <= p.g2)) x += dir * END;
+        placed[dir].push({ x, g1, g2 });
+        t.colX = x;
+      });
+    }
+    function rowLanes() {
+      // The horizontal stretches between rows; a row moves down as far as its lanes need.
+      const hgaps = new Map(), toward = (g, r) => (r <= g ? -1 : 1);   // in gap g, row r is above or below
+      const lane = (t, g, x1, s1, x2, s2) => {
+        const seg = { lo: Math.min(x1, x2), hi: Math.max(x1, x2), conns: [[x1, s1], [x2, s2]], group: t.group, g };
+        if (!hgaps.has(g)) hgaps.set(g, []);
+        hgaps.get(g).push(seg);
+        return seg;
+      };
+      trunks.forEach(t => {
+        if (t.adjacent) return;
+        const ra = rowOf[t.from], rt = rowOf[t.to];
+        t.lanes = t.colX === undefined ? [lane(t, t.gOut, t.X, toward(t.gOut, ra), t.inX, toward(t.gIn, rt))]
+          : [lane(t, t.gOut, t.X, toward(t.gOut, ra), t.colX, -toward(t.gOut, ra)), lane(t, t.gIn, t.colX, -toward(t.gIn, rt), t.inX, toward(t.gIn, rt))];
+      });
+      hgaps.forEach((segs, g) => {
+        segs.n = assignTracks(segs, false);
+        if (g >= 0 && g < rows.length - 1) rows[g + 1].need = NAME_H + 2 * CLEAR + (segs.n - 1) * LANE;
+      });
+      positions();
+      const laneY = seg => {
+        const g = seg.g, n = hgaps.get(g).n;
+        if (g < 0) return rowTop(0) - CLEAR - (n - 1 - seg.rank) * END;
+        if (g >= rows.length - 1) return rowBottom(g) + CLEAR + seg.rank * END;
+        const a = rowBottom(g) + CLEAR, b = rowTop(g + 1) - CLEAR, s = n > 1 ? Math.min(END, (b - a) / (n - 1)) : 0;
+        return (a + b) / 2 + (seg.rank - (n - 1) / 2) * s;
+      };
+      trunks.forEach(t => {
+        const T = pos[t.to];
+        t.edgeT = t.inRight ? T.x + size[t.to].w : T.x;
+        if (t.adjacent) return;
+        const pts = [[t.X, laneY(t.lanes[0])]];
+        if (t.colX !== undefined) pts.push([t.colX, pts[0][1]], [t.colX, laneY(t.lanes[1])]);
+        pts.push([t.inX, pts[pts.length - 1][1]], [t.inX, T.y + t.slot], [t.edgeT, T.y + t.slot]);
+        t.tail = pts.map(([x, y]) => ({ x, y }));
+      });
+    }
+
     function curve(points) {
       const p = points.filter((q, i) => !i || Math.abs(q.x - points[i - 1].x) + Math.abs(q.y - points[i - 1].y) > 0.5);
       let d = `M${p[0].x} ${p[0].y}`;
       for (let i = 1; i < p.length - 1; i++) {
         const a = p[i - 1], b = p[i], c = p[i + 1];
         const r = Math.min(CORNER, Math.hypot(b.x - a.x, b.y - a.y) / 2, Math.hypot(c.x - b.x, c.y - b.y) / 2);
-        const toward = (q, j) => ({ x: b.x + Math.sign(q.x - b.x) * j, y: b.y + Math.sign(q.y - b.y) * j });
-        const m = toward(a, r), n = toward(c, r);
-        d += `L${m.x} ${m.y}C${(m.x + 2 * b.x) / 3} ${(m.y + 2 * b.y) / 3} ${(n.x + 2 * b.x) / 3} ${(n.y + 2 * b.y) / 3} ${n.x} ${n.y}`;
+        d += corner(a, b, c, r);
       }
       const z = p[p.length - 1], y = p[p.length - 2] || z;
-      return { d: d + `L${z.x} ${z.y}`, start: p[0], end: z, angle: Math.atan2(z.y - y.y, z.x - y.x) * 180 / Math.PI };
+      return { d: d + `L${z.x} ${z.y}`, end: z, angle: Math.atan2(z.y - y.y, z.x - y.x) * 180 / Math.PI };
     }
-    // A route as drawn. Its first stretch, from the control to the edge of its own frame, runs over
-    // the screen itself: there it is faint and has no casing, so it does not strike out the words
-    // of the controls it passes; the full line and its casing start at the frame's edge.
-    function trace(points) {
-      const g = curve(points);
-      g.outside = curve(points.slice(1)).d;
-      g.inside = `M${points[0].x} ${points[0].y}L${points[1].x} ${points[1].y}`;
-      return g;
+    // A soft corner at b, on the way from a to c. A difference under half a pixel is no direction:
+    // a control measured a hair off its lane would otherwise draw a spike.
+    function corner(a, b, c, r) {
+      const dir = v => (Math.abs(v) > 0.5 ? Math.sign(v) : 0);
+      const toward = (q, j) => ({ x: b.x + dir(q.x - b.x) * j, y: b.y + dir(q.y - b.y) * j });
+      const m = toward(a, r), n = toward(c, r);
+      return `L${m.x} ${m.y}C${(m.x + 2 * b.x) / 3} ${(m.y + 2 * b.y) / 3} ${(n.x + 2 * b.x) / 3} ${(n.y + 2 * b.y) / 3} ${n.x} ${n.y}`;
     }
-    // How an arrow reaches its frame: from the side when it is next door, else into the top or bottom edge.
-    function approach(s, c) {
-      const A = frameBox(c.from), T = frameBox(c.to), bf = bandOf(A), bt = bandOf(T);
-      const sy = clamp(s.y + s.h / 2, A.y + 4, A.y + A.h - 4);
-      const rightward = T.x >= A.x + A.w;
-      const between = boxes.some(b => b.id !== c.from && b.id !== c.to && bandOf(b) === bf &&
-        b.x < Math.max(A.x, T.x) && b.x + b.w > Math.min(A.x + A.w, T.x + T.w));
-      const adjacent = Math.abs(T.y - A.y) < 2 && (rightward || T.x + T.w <= A.x) && !between;
-      const down = bt > bf || (bt === bf && sy > A.y + A.h / 2);
-      return { A, T, bf, bt, sy, rightward, adjacent, down, top: bt === bf ? !down : down };
-    }
-    function route(s, c, ap, tx) {
-      const { A, T, bf, bt, sy, rightward, down, top: entersTop } = ap;
-      const sx = s.x + s.w / 2;
-      const x0 = s.unseen ? (rightward ? A.x + A.w : A.x) : clamp(rightward ? s.x + s.w : s.x, A.x, A.x + A.w);
-      if (ap.adjacent) {
-        const edgeA = rightward ? A.x + A.w : A.x, edgeT = rightward ? T.x : T.x + T.w;
-        const gx = (edgeA + edgeT) / 2 + alt(turn('gap' + Math.min(edgeA, edgeT))) * LANE;
-        const ty = clamp(sy, T.y + 40, T.y + Math.min(T.h, 900) - 40);
-        return trace([{ x: x0, y: sy }, { x: edgeA, y: sy }, { x: gx, y: sy }, { x: gx, y: ty }, { x: edgeT, y: ty }]);
+    // A trunk as drawn. Its first stretch, from a control to the edge of its own frame, runs over the
+    // screen itself: there it is faint and has no casing, so it does not strike out the words of the
+    // controls it passes; the full line and its casing start at the frame's edge. Of the stubs that turn
+    // one way into the trunk, the farthest draws the trunk; the others end on it.
+    function drawTrunk(t, lit) {
+      const A = frameBox(t.from), T = frameBox(t.to), edge = t.right ? A.x + A.w : A.x;
+      const starts = [];
+      t.conns.forEach(c => {
+        const s = startOf(c);
+        if (!s) return;
+        const sy = clamp(s.y + s.h / 2, A.y + 4, A.y + A.h - 4), x0 = s.unseen ? edge : clamp(t.right ? s.x + s.w : s.x, A.x, A.x + A.w);
+        const ty = typeof t.ty === 'number' ? T.y + t.ty : clamp(sy, T.y + 40, T.y + Math.min(T.h, 900) - 40);
+        const tail = t.adjacent ? [{ x: t.X, y: ty }, { x: t.edgeT, y: ty }] : t.tail;
+        starts.push({ c, sy, x0, tail, turn: Math.sign(tail[0].y - sy), reach: Math.abs(tail[0].y - sy) });
+      });
+      if (!starts.length) return '';
+      const farthest = new Map();
+      starts.forEach(p => { if (!farthest.has(p.turn) || p.reach > farthest.get(p.turn).reach) farthest.set(p.turn, p); });
+      const full = p => curve([{ x: edge, y: p.sy }, { x: t.X, y: p.sy }, ...p.tail]);
+      let d = '', inside = '', dots = '', g = null, own = null;
+      starts.forEach(p => {
+        inside += `M${p.x0} ${p.sy}L${edge} ${p.sy}`;
+        dots += `<circle class="proto-arrow-dot" r="3.5" style="transform:translate(${p.x0}px,${p.sy}px) scale(calc(1 / var(--proto-k)))"/>`;
+        if (farthest.get(p.turn) === p) { g = full(p); d += g.d; }
+        else d += `M${edge} ${p.sy}` + corner({ x: edge, y: p.sy }, { x: t.X, y: p.sy }, p.tail[0], Math.min(CORNER, Math.abs(t.X - edge) / 2, p.reach / 2));
+        if (lit && lit.id === t.from && lit.number === p.c.control.number) own = p;
+      });
+      const related = selected && (t.from === selected || t.to === selected);
+      const look = `proto-arrow proto-${t.kind}${related ? ' proto-related' : selected ? ' proto-dim' : ''}`;
+      const head = q => `<path class="proto-arrow-head" d="M1 0L-10 -5.5L-10 5.5z" style="transform:translate(${q.end.x}px,${q.end.y}px) rotate(${q.angle}deg) scale(calc(1 / var(--proto-k)))"/>`;
+      let out = `<g class="${look}"><path class="proto-arrow-halo" d="${d}"/><path class="proto-arrow-line proto-arrow-inside" d="${inside}"/>` +
+        `<path class="proto-arrow-line" d="${d}"/>${dots}${head(g)}</g>`;
+      // The control pointed at: its own line from its dot to the head, drawn over the trunk.
+      if (own) {
+        const o = full(own);
+        out += `<g class="${look} proto-lit"><path class="proto-arrow-halo" d="${o.d}"/><path class="proto-arrow-line proto-arrow-inside" d="M${own.x0} ${own.sy}L${edge} ${own.sy}"/>` +
+          `<path class="proto-arrow-line" d="${o.d}"/><circle class="proto-arrow-dot" r="3.5" style="transform:translate(${own.x0}px,${own.sy}px) scale(calc(1 / var(--proto-k)))"/>${head(o)}</g>`;
       }
-      const gOut = down ? bf : bf - 1;
-      const gIn = bt === bf ? gOut : down ? bt - 1 : bt;
-      // Leave by the side facing the destination; straight above or below it, by the side nearest the
-      // control, and by the right for a control in the middle, whichever way a browser rounds it.
-      const mid = A.x + A.w / 2;
-      const leftSide = Math.abs(tx - mid) < A.w / 2 ? sx < mid - 1 : tx < mid;
-      const n = turn('side' + c.from + leftSide);
-      const ex = leftSide ? A.x - 70 - n * LANE : A.x + A.w + 70 + n * LANE;
-      const y1 = laneIn(gOut);
-      // The second point is on the frame's edge: the curve starts only outside the frame itself.
-      const start = [{ x: s.unseen ? (leftSide ? A.x : A.x + A.w) : clamp(leftSide ? s.x : s.x + s.w, A.x, A.x + A.w), y: sy }, { x: leftSide ? A.x : A.x + A.w, y: sy }, { x: ex, y: sy }, { x: ex, y: y1 }];
-      const end = { x: tx, y: entersTop ? T.y : T.y + T.h };
-      if (gIn === gOut) return trace([...start, { x: tx, y: y1 }, end]);
-      const y2 = laneIn(gIn);
-      const all = board.sections.map(sectionBox);
-      const farLeft = Math.min(...all.map(b => b.x)) - 60, farRight = Math.max(...all.map(b => b.x + b.w)) + 60;
-      const channels = [T.x - GAP / 2, T.x + T.w + GAP / 2, A.x - GAP / 2, A.x + A.w + GAP / 2, farLeft, farRight]
-        .filter(x => clearColumn(x, y1, y2) && !crossesOtherSection(x, y1, y2, c.from, c.to))
-        .sort((p, q) => Math.abs(p - sx) + Math.abs(p - tx) - Math.abs(q - sx) - Math.abs(q - tx));
-      const c0 = channels[0] ?? farLeft;
-      // Channels at the outer edges widen outwards; one in a gap alternates left and right of its middle.
-      const m = turn('channel' + c0);
-      const cx = c0 === farLeft ? c0 - m * LANE : c0 === farRight ? c0 + m * LANE : c0 + alt(m) * LANE;
-      return trace([...start, { x: cx, y: y1 }, { x: cx, y: y2 }, { x: tx, y: y2 }, end]);
+      return out;
     }
     function drawArrows() {
-      used = {};
-      prepareBands();
-      // Every arrow is routed, shown or not, so that showing a back arrow moves none of the others.
-      const plans = conns.map(c => {
-        let s = rectIn(c.from, c.control.el);
-        if (!s) return null;
-        // A control scrolled out of view sends its arrow from the frame's edge, level with where it left the view.
-        const w = windowOf(c.from, c.control.el);
-        if (!inView(s, w)) s = { x: s.x, y: clamp(s.y + s.h / 2, w.y + 40, w.y + w.h - 40), w: s.w, h: 0, unseen: true };
-        return { c, s, ap: approach(s, c) };
+      let out = '', top = '';
+      trunks.forEach(t => {
+        if (t.kind === 'back' && selected !== t.from) return;
+        const isLit = lit && lit.id === t.from && t.conns.some(c => c.control.number === lit.number);
+        if (isLit) top += drawTrunk(t, lit); else out += drawTrunk(t, null);
       });
-      const entries = {};
-      plans.forEach(p => { if (p && !p.ap.adjacent) (entries[p.c.to + (p.ap.top ? ' top' : ' bottom')] ||= []).push(p); });
-      Object.values(entries).forEach(list => {
-        list.sort((p, q) => (p.s.x + p.s.w / 2) - (q.s.x + q.s.w / 2));
-        list.forEach((p, i) => { p.tx = p.ap.T.x + p.ap.T.w * (i + 1) / (list.length + 1); });
-      });
-      let out = '';
-      plans.forEach(p => {
-        if (!p) return;
-        const { c } = p, g = route(p.s, c, p.ap, p.tx);
-        if (c.kind === 'back' && selected !== c.from) return;
-        const related = selected && (c.from === selected || c.to === selected);
-        const isLit = lit && lit.id === c.from && lit.number === c.control.number;
-        const at = q => `style="transform:translate(${q.x}px,${q.y}px)`;
-        out += `<g class="proto-arrow proto-${c.kind}${related ? ' proto-related' : selected ? ' proto-dim' : ''}${isLit ? ' proto-lit' : ''}">` +
-          `<path class="proto-arrow-halo" d="${g.outside}"/><path class="proto-arrow-line proto-arrow-inside" d="${g.inside}"/><path class="proto-arrow-line" d="${g.outside}"/>` +
-          `<circle class="proto-arrow-dot" r="3.5" ${at(g.start)} scale(calc(1 / var(--proto-k)))"/>` +
-          `<path class="proto-arrow-head" d="M1 0L-10 -5.5L-10 5.5z" ${at(g.end)} rotate(${g.angle}deg) scale(calc(1 / var(--proto-k)))"/></g>`;
-      });
-      arrows.innerHTML = out;
+      arrows.innerHTML = out + top;
     }
 
     // ---------- Marks on the frames: numbers, outlines, questions ----------
