@@ -1398,7 +1398,8 @@
       starts.forEach(p => { if (!farthest.has(p.turn) || p.reach > farthest.get(p.turn).reach) farthest.set(p.turn, p); });
       const full = p => curve([{ x: edge, y: p.sy }, { x: t.X, y: p.sy }, ...p.tail]);
       // The trunk leaves its track by a corner at tail[0] as wide as curve() draws it; a stub that would
-      // end inside that corner goes on round it and ends where the trunk runs straight again.
+      // end inside that corner goes on round it, in one smooth curve from the frame's edge (two small
+      // corners would draw a notch), and ends where the trunk runs straight again.
       const [a, b] = starts[0].tail, len = Math.hypot(b.x - a.x, b.y - a.y), past = Math.min(CORNER, len / 2);
       const beyond = { x: a.x + Math.sign(Math.round(b.x - a.x)) * past, y: a.y + Math.sign(Math.round(b.y - a.y)) * past };
       let d = '', inside = '', dots = '', g = null, own = null;
@@ -1407,7 +1408,7 @@
         dots += `<circle class="proto-arrow-dot" r="3.5" style="transform:translate(${p.x0}px,${p.sy}px) scale(calc(1 / var(--proto-k)))"/>`;
         const r = Math.min(CORNER, Math.abs(t.X - edge) / 2, p.reach / 2), bend = Math.min(CORNER, farthest.get(p.turn).reach / 2, len / 2);
         if (farthest.get(p.turn) === p) { g = full(p); d += g.d; }
-        else if (p.reach - r < bend) d += curve([{ x: edge, y: p.sy }, { x: t.X, y: p.sy }, a, beyond]).d;
+        else if (p.reach - r < bend) d += `M${edge} ${p.sy}C${t.X} ${p.sy} ${a.x} ${a.y} ${beyond.x} ${beyond.y}`;
         else d += `M${edge} ${p.sy}` + corner({ x: edge, y: p.sy }, { x: t.X, y: p.sy }, p.tail[0], r);
         if (lit && lit.id === t.from && lit.number === p.c.control.number) own = p;
       });
