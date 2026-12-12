@@ -1184,6 +1184,9 @@
     }
 
     // ---------- Marks on the frames: numbers, outlines, questions ----------
+    // Sizes from the stylesheet: a number reaches 18 world px left of its corner with its lit ring; a
+    // question reaches 9.5 screen px from its centre, and set aside its centre stands 11.5 left of its place.
+    const FAR = 0.4, NUMBER_CLEAR = 18, ASK_REACH = 9.5, ASK_ASIDE = 11.5;
     function mark(className, r, text) {
       const el = make('div', className, text);
       el.style.cssText = `left:${r.x}px;top:${r.y}px` + (r.w == null ? '' : `;width:${r.w}px;height:${r.h}px`);
@@ -1192,6 +1195,7 @@
     }
     function drawMarks(id) {
       const outside = new Map();   // scrolling area -> numbered controls above and below what it shows
+      const numbers = [];          // where each number drawn stands, for the questions below
       board.controls[id].forEach(c => {
         const r = rectIn(id, c.el);
         if (!r) return;
@@ -1203,7 +1207,7 @@
           mark('proto-spot' + branch + (isLit ? ' proto-lit' : ''), { x, y, w: Math.min(r.x + r.w, w.x + w.w) - x, h: Math.min(r.y + r.h, w.y + w.h) - y });
         }
         if (c.number == null) return;
-        if (seen) { mark('proto-number' + (isLit ? ' proto-lit' : ''), { x: r.x + r.w, y: r.y }, c.number); return; }
+        if (seen) { numbers.push({ x: r.x + r.w, y: r.y }); mark('proto-number' + (isLit ? ' proto-lit' : ''), numbers[numbers.length - 1], c.number); return; }
         const area = c.el.parentElement.closest(sel('scroll'));
         if (!area || !F[id].el.contains(area)) return;
         if (!outside.has(area)) outside.set(area, { above: [], below: [] });
@@ -1233,7 +1237,19 @@
       F[id].questions.forEach(q => {
         if (q.el === F[id].el) return;   // a question on the frame itself sits beside its name
         const r = rectIn(id, q.el);
-        if (r && inView(r, windowOf(id, q.el))) mark('proto-ask', { x: r.x + r.w, y: r.y }, '?');
+        if (!r || !inView(r, windowOf(id, q.el))) return;
+        // A question on a number's corner steps left of it, past each number it would cover. The test
+        // is made at the far zoom, where the question is largest against the frame, so no zoom moves it.
+        let at = { x: r.x + r.w, y: r.y }, aside = false;
+        const passed = new Set();
+        for (;;) {
+          const cx = aside ? at.x - ASK_ASIDE / FAR : at.x;
+          const hit = numbers.find(n => !passed.has(n) && Math.hypot(n.x - 1 - cx, n.y + 1 - at.y) < ASK_REACH / FAR + NUMBER_CLEAR);
+          if (!hit) break;
+          passed.add(hit);
+          at = { x: Math.min(at.x, hit.x - NUMBER_CLEAR), y: r.y }; aside = true;
+        }
+        mark('proto-ask' + (aside ? ' proto-aside' : ''), at, '?');
       });
       // A comment on one element: a numbered pin on the element's top left corner, while the
       // element is shown and is still the one the pin names.
@@ -1309,7 +1325,7 @@
       over.style.setProperty('--proto-k', cam.k);
       // Zoomed far out, what could no longer be read steps back: first the numbers and the state
       // switches, then the names. The status marks stay at every zoom.
-      over.classList.toggle('proto-far', cam.k < 0.4);
+      over.classList.toggle('proto-far', cam.k < FAR);
       over.classList.toggle('proto-tiny', cam.k < 0.15);
       if (cam.k !== shownZoom) { shownZoom = cam.k; emit('zoom', cam.k); }
     }

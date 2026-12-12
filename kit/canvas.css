@@ -292,6 +292,9 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 }
 .proto-marks { position: absolute; left: 0; top: 0; z-index: 4; }
 .proto-marks > .proto-ask { position: absolute; transform: translate(-50%, -50%); box-shadow: 0 0 0 calc(2px / var(--proto-k)) var(--proto-ground); }
+/* On a control's number it stands just left of the number, its ring 2 px clear of the number's lit ring
+   at every zoom (the script places it there; keep its sizes in step with the script's). */
+.proto-marks > .proto-ask.proto-aside { transform: translate(calc(-100% - 4px / var(--proto-k)), -50%); }
 
 /* The state switch under a frame, as wide as the frame; it zooms with the frame. */
 .proto-states { position: absolute; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .4em; font-size: 16px; pointer-events: auto; }
