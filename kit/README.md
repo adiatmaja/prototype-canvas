@@ -69,6 +69,7 @@ These names are the whole interface. Use them exactly.
 | `<title>` | The board's name in the top bar |
 | `<nav data-proto-paths>` holding `<a href="#frame-id" title="caption">Role</a>` | One play path per link, in this order. A path is a role and the frame it starts on; from there Play follows the viewer's clicks. Two roles may start on the same frame. The caption is optional |
 | `<div data-proto-section="Name">` | A section of the canvas; it holds frames, in canvas order |
+| `<svg>` holding only `<symbol>`, `<defs>`, `<title>` and `<desc>` | An icon sprite: it draws nothing itself, and a `<use href="#i-drill">` inside a frame draws its icon from it |
 
 Every frame must sit inside a section, and the board needs at least one play path.
 
@@ -190,7 +191,8 @@ The warnings:
 - a frame with no control that leads to another frame (a control that only changes its own state
   does not count)
 - an `approved` or `built` frame that still holds a `data-proto-question`
-- content in the page that is outside every frame (it is not shown)
+- content in the page that is outside every frame (it is not shown), an `<svg>` that draws
+  something included; an icon sprite (see "Outside the frames") is not reported
 
 The top bar also shows the count; clicking it lists the faults and goes to each one.
 

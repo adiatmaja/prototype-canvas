@@ -15,9 +15,12 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
 - A button that waits for a field counts only the fields the screen is showing: a field hidden by
   a state or a tab no longer keeps it disabled, so a field drawn once per state needs one button.
   The build spec says "any shown field that ... matches" when the selector matches several.
+- An inline icon sprite, an `<svg>` that holds only `<symbol>`, `<defs>`, `<title>` and `<desc>`,
+  is no longer reported as outside every frame: the frames' `<use>` icons draw from it. Any other
+  element outside the frames, an `<svg>` that draws something included, is still reported.
 - The contract keeps every name. `kit/README.md` now states what `data-proto-needs-input` already
   took: a CSS selector inside the frame, for one field or several, of which every shown one must
-  hold text.
+  hold text. "Outside the frames" gains a row for an icon sprite.
 
 ## 0.5.1 (2026-12-11)
 

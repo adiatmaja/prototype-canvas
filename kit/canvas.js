@@ -155,9 +155,12 @@
         add('warning', id, frameName(el) + ' is ' + status + ' but still has an open question');
     });
 
+    // An icon sprite draws nothing itself; the frames' <use> icons still draw from it while it is hidden.
+    const isSprite = el => el.matches('svg') && el.children.length > 0 &&
+      [...el.children].every(c => c.matches('symbol, defs, title, desc'));
     if (!outsideAtFirstCheck) outsideAtFirstCheck = [...document.body.children].filter(el =>
       !el.matches('script, style, link, template, [' + P + 'paths], [' + P + 'section], [' + P + 'frame]') &&
-      !el.shadowRoot && !el.querySelector('[' + P + 'frame]')).map(el => describe(el));
+      !el.shadowRoot && !el.querySelector('[' + P + 'frame]') && !isSprite(el)).map(el => describe(el));
     outsideAtFirstCheck.forEach(what => add('warning', null, what + ' is outside every frame, so it is not shown'));
     return faults;
   }
