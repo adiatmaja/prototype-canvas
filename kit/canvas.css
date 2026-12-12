@@ -4,10 +4,11 @@
 /* A. Frames in the page */
 /* ========================================================================== */
 :where([data-proto-frame]) { position: relative; margin: 24px auto; background: #fff; color: #111; }
-/* What makes a frame a sealed box wins against the board's own rules, which load later and may weigh as much. */
+/* What makes a frame a sealed box of its stated size wins against the board's own rules, which load
+   later and may weigh as much. A WIDTHxHEIGHT size is set inline by the script. */
 [data-proto-frame] { overflow: hidden !important; contain: layout !important; container-type: size !important; }
-[data-proto-frame="phone"] { width: 360px; height: 800px; }
-[data-proto-frame="desktop"] { width: 1366px; height: 768px; }
+[data-proto-frame="phone"] { width: 360px !important; height: 800px !important; }
+[data-proto-frame="desktop"] { width: 1366px !important; height: 768px !important; }
 [data-proto-frame] > template { display: none; }
 /* A part hidden by its state stays hidden even when the screen's own stylesheet gives it a display. */
 [data-proto-frame] [hidden] { display: none !important; }
@@ -25,7 +26,7 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 .proto-world { position: absolute; left: 0; top: 0; z-index: 1; width: 0; height: 0; margin: 0; padding: 0; border: 0; transform-origin: 0 0; }
 .proto-world.proto-smooth { transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
 .proto-on [data-proto-section] { display: contents; }
-/* The script places each frame, and Play shows one: a board rule such as .screen.phone { display: flex }
+/* The script places each frame, and Play shows one: a board rule such as .tl-screen.is-phone { display: flex }
    weighs as much and loads later, so these win with !important. */
 .proto-on [data-proto-frame] { position: absolute !important; margin: 0 !important; }
 .proto-on [data-proto-frame].proto-skipped { display: none !important; }   /* no id, or an id already taken: the check reports it */
