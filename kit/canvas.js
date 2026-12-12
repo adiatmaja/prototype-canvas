@@ -1343,7 +1343,9 @@
       positions();
       const laneY = seg => {
         const g = seg.g, n = hgaps.get(g).n;
-        if (g < 0) return rowTop(0) - CLEAR - (n - 1 - seg.rank) * END;
+        // Above the first row the lanes keep clear of the band where the section's name stands (its chip,
+        // 31 px on screen with its gap, at the zoom NAME_K), so no line runs through the name.
+        if (g < 0) return Math.min(rowTop(0) - CLEAR, sectionBox(rows[0].section).y - 31 / NAME_K - LANE) - (n - 1 - seg.rank) * END;
         if (g >= rows.length - 1) return rowBottom(g) + CLEAR + seg.rank * END;
         const a = rowBottom(g) + CLEAR, b = rowTop(g + 1) - CLEAR, s = n > 1 ? Math.min(END, (b - a) / (n - 1)) : 0;
         return (a + b) / 2 + (seg.rank - (n - 1) / 2) * s;
