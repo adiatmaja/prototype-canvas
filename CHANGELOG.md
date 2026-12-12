@@ -9,6 +9,9 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
   "Playing as" now follows the board's name, so nothing in the bar moves when play starts.
 - Zoom out and zoom in buttons sit either side of the zoom figure, before Fit; each is dimmed at
   its limit (3 % and 400 %).
+- Play shows one screen also when the board's own stylesheet gives its frames a display, such as
+  `.screen.phone { display: flex }`. The rules that place a frame and seal it (its position,
+  margin, overflow, containment and container size) also hold against the board's own rules.
 - The contract is unchanged.
 
 ## 0.5.1 (2026-12-11)
