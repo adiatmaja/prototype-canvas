@@ -1137,8 +1137,9 @@
       return s ? { x: s.x + s.w / 2 - p.x, y: clamp(s.y + s.h / 2 - p.y, 4, z.h - 4) } : { x: z.w / 2, y: z.h / 2 }; };
     const band = r => ({ top: -NAME_H, bottom: rowBottom(r) - rows[r].y });   // in the row's own units
     // Where a line may enter a side: clear of the frame's top and bottom by a phone's screen corner (38)
-    // and a head's width at the zoom NAME_K, so no head sits on a corner.
-    const EDGE = 38 + 11 / NAME_K, slotRange = id => [EDGE, Math.min(size[id].h, 900) - EDGE];
+    // and the half of a head (5.5 px on screen) that reaches past its line, at the zoom NAME_K. So no head
+    // sits on a corner down to that zoom; at full size it is more than a whole head's width.
+    const EDGE = 38 + 5.5 / NAME_K, slotRange = id => [EDGE, Math.min(size[id].h, 900) - EDGE];
     // A line to the frame next door enters level with its control; where that is too near a corner it
     // turns by a step deep enough to read as a turn (STEP), never by a kink.
     const STEP = 2 * CORNER, entryOf = (y, lo, hi) => (y < lo ? Math.min(hi, y + STEP) : y > hi ? Math.max(lo, y - STEP) : y);
