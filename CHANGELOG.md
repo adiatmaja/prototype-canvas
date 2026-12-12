@@ -12,7 +12,12 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
 - Play shows one screen also when the board's own stylesheet gives its frames a display, such as
   `.tl-screen.is-phone { display: flex }`. The rules that place a frame and seal it (its position,
   margin, size, overflow, containment and container size) also hold against the board's own rules.
-- The contract is unchanged.
+- A button that waits for a field counts only the fields the screen is showing: a field hidden by
+  a state or a tab no longer keeps it disabled, so a field drawn once per state needs one button.
+  The build spec says "any shown field that ... matches" when the selector matches several.
+- The contract keeps every name. `kit/README.md` now states what `data-proto-needs-input` already
+  took: a CSS selector inside the frame, for one field or several, of which every shown one must
+  hold text.
 
 ## 0.5.1 (2026-12-11)
 

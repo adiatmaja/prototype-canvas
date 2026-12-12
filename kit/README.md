@@ -104,7 +104,7 @@ Every frame needs an `id` and a `data-proto-name`.
 | `data-proto-requires="..."` | When it is disabled, in words, for the notes |
 | `data-proto-needs-choice` | Disabled until an option is chosen; a number as the value asks for that many groups to be answered |
 | `data-proto-option` | An option the viewer can choose. Options that share a parent are one group, with one chosen at a time; the kit writes `data-proto-chosen` on it. An option may carry a destination as its value, in the same forms as `data-proto-to`. Every button in the frame that waits for a choice then goes to the destination of the first chosen option that has one, and otherwise to its own. The kit draws that arrow from the waiting button, as a branch; the author does not repeat it on the button |
-| `data-proto-needs-input="#field-id"` | Disabled until that field holds text |
+| `data-proto-needs-input="#m-card"` | Disabled until the field holds text. The value is a CSS selector inside the frame: one field, several (`#m-card, #m-pin`) or a class. Every field it matches that is shown must hold text; a field hidden by a state or a tab does not count, so a field drawn once per state can share a class and one button |
 | `data-proto-off-when="wrong"` | Disabled in those states |
 
 A screen where a path ends still gets a control that leads back, as a real app would: the check
@@ -178,7 +178,7 @@ The errors the check finds:
 - a frame outside every section
 - a play path that points at no frame; a board with no play path
 - `data-proto-when`, `data-proto-off-when` or `data-proto-below` naming something that is not there
-- `data-proto-needs-input` naming a field that is not in its frame
+- a `data-proto-needs-input` selector that matches nothing in its frame
 - an attribute that starts with `data-proto` and is not in the contract (a typing mistake)
 - a status or a frame size that is not in the contract
 

@@ -419,14 +419,15 @@
     // A control is disabled while its state, its unanswered choice or its empty field says so.
     function refresh(frameEl) {
       const state = frameEl.getAttribute(P + 'state');
-      // Only choices in the part of the screen now shown count: a screen can hold several states.
-      const answered = new Set(all('[' + P + 'chosen]', frameEl).filter(o => !o.closest('[hidden]')).map(o => o.parentElement)).size;
+      // Only choices and fields in the part of the screen now shown count: a screen can hold several states and tabs.
+      const shown = el => !el.closest('[hidden]');
+      const answered = new Set(all('[' + P + 'chosen]', frameEl).filter(shown).map(o => o.parentElement)).size;
       all('[' + P + 'needs-choice],[' + P + 'needs-input],[' + P + 'off-when]', frameEl).forEach(el => {
         let off = false;
         if (el.hasAttribute(P + 'needs-choice') && answered < (parseInt(el.getAttribute(P + 'needs-choice'), 10) || 1)) off = true;
         const field = el.getAttribute(P + 'needs-input');
         if (field) {
-          try { if (all(field, frameEl).some(f => !(f.value || '').trim())) off = true; } catch { /* a bad selector is the check's to report */ }
+          try { if (all(field, frameEl).filter(shown).some(f => !(f.value || '').trim())) off = true; } catch { /* a bad selector is the check's to report */ }
         }
         if (listOf(el, 'off-when').includes(state)) off = true;
         el.disabled = off;
@@ -688,7 +689,13 @@
           const n = parseInt(attr(c.el, 'needs-choice'), 10) || 1;
           lines.push(n === 1 ? 'Given no option is chosen, it is disabled.' : 'Given fewer than ' + n + ' groups of options have a choice, it is disabled.');
         }
-        if (attr(c.el, 'needs-input')) lines.push('Given the field `' + attr(c.el, 'needs-input') + '` is empty, it is disabled.');
+        const field = attr(c.el, 'needs-input');
+        if (field) {
+          let matched = 0;
+          try { matched = el.querySelectorAll(field).length; } catch { /* a bad selector is the check's to report */ }
+          lines.push(matched > 1 ? 'Given any shown field that `' + field + '` matches is empty, it is disabled.'
+            : 'Given the field `' + field + '` is empty, it is disabled.');
+        }
         const off = (attr(c.el, 'off-when') || '').split(/\s+/).filter(Boolean);
         if (off.length) lines.push('Given this screen is in its state ' + off.map(s => '"' + s + '"').join(' or ') + ', it is disabled.');
         if (collapse(c.requires)) lines.push('The board says when it is disabled: ' + collapse(c.requires));
