@@ -11,8 +11,11 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
   its limit (3 % and 400 %).
 - Play shows one screen also when the board's own stylesheet gives its frames a display, such as
   `.tl-screen.is-phone.is-open { display: flex }`. The rules that place a frame and seal it (its
-  position, margin, size, overflow, containment, container size and a phone's corners in Play)
-  also hold against the board's own rules.
+  position, margin, size, least and greatest size, overflow, containment, container size and a
+  phone's corners in Play) also hold against the board's own rules, so a reset such as
+  `* { max-width: 100% }` no longer squeezes every frame to nothing.
+- A frame whose id is a name every object has, such as `constructor` or `toString`, no longer gets
+  a `change` line in the review with nothing written about it.
 - An open question on the same corner as a control's number stands just left of the number, on
   the element's top edge, instead of over it, at every zoom and with the screen selected or not. A
   question with no number near it keeps its place.

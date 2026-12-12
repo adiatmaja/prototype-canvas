@@ -7,6 +7,8 @@
 /* What makes a frame a sealed box of its stated size wins against the board's own rules, which load
    later and may weigh as much. A WIDTHxHEIGHT size is set inline by the script. */
 [data-proto-frame] { overflow: hidden !important; contain: layout !important; container-type: size !important; }
+/* A reset such as * { max-width: 100% } would squeeze a frame to nothing on the canvas, whose own box has no width. */
+[data-proto-frame] { min-width: 0 !important; min-height: 0 !important; max-width: none !important; max-height: none !important; }
 [data-proto-frame="phone"] { width: 360px !important; height: 800px !important; }
 [data-proto-frame="desktop"] { width: 1366px !important; height: 768px !important; }
 [data-proto-frame] > template { display: none; }
