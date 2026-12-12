@@ -1043,7 +1043,11 @@
     // 3. A frame's controls that lead to one frame as one kind of arrow share a trunk from its edge.
     // 4. A skip along a row passes on the side its controls stand; back arrows of two frames share tracks.
     // 5. All is decided as the board opens, from every arrow the markup declares: a state, scroll
-    //    or selection moves no frame and no other line, only a control's own stub.
+    //    or selection moves no frame and no other line, only a control's own stub. Each control counts
+    //    where it stands then; one not shown then (a state, a tab or a closed part hides it) counts as
+    //    the middle of its frame, so its stub may later cross a line that was placed without it.
+    // 6. A line enters a side clear of the frame's corners (EDGE). Where its place and its tracks
+    //    leave room, it runs straight or turns by a step of at least STEP, never by a kink.
     // A corner of radius r strays 0.29 r inside its bend: CORNER keeps that under a lane, so a turning line
     // never sweeps over the next track.
     const LANE = 18, END = 2 * LANE, CLEAR = 60, CORNER = 3 * LANE, NAME_K = 0.4, NAME_H = 28 / NAME_K;
@@ -1143,8 +1147,8 @@
     // A line to the frame next door enters level with its control; where that is too near a corner it
     // turns by a step deep enough to read as a turn (STEP), never by a kink.
     const STEP = 2 * CORNER, entryOf = (y, lo, hi) => (y < lo ? Math.min(hi, y + STEP) : y > hi ? Math.max(lo, y - STEP) : y);
-    // Each trunk's route, from where the controls stand as the board opens (a control not shown
-    // counts as the middle of its frame). Run by layout(): it widens the gaps and the rows it needs.
+    // Each trunk's route, from where the controls stand as the board opens (rule 5 says how a control
+    // not shown counts). Run by layout(): it widens the gaps and the rows it needs.
     function routeArrows() {
       trunkSides();
       entrySlots();
