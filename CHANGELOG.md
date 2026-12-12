@@ -25,6 +25,9 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
 - An inline icon sprite, an `<svg>` that holds only `<symbol>`, `<defs>`, `<title>` and `<desc>`,
   is no longer reported as outside every frame: the frames' `<use>` icons draw from it. Any other
   element outside the frames, an `<svg>` that draws something included, is still reported.
+- In Play the state buttons above a screen are no longer cut by the top bar when they take more
+  than one row: the screen is fitted below them. Above a phone they may run past its right edge
+  into the free space, so seven long state names take two rows, not four.
 - The contract keeps every name. `kit/README.md` now states what `data-proto-needs-input` already
   took: a CSS selector inside the frame, for one field or several, of which every shown one must
   hold text. "Outside the frames" gains a row for an icon sprite.

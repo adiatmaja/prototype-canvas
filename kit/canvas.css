@@ -301,8 +301,10 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
 /* The state switch under a frame, as wide as the frame; it zooms with the frame. */
 .proto-states { position: absolute; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .4em; font-size: 16px; pointer-events: auto; }
 .proto-states:not(.proto-above) .proto-button { min-height: 2.4em; }   /* 24 px on screen with a phone fitted to a small window */
-/* In play it stands above the frame, on the canvas, and keeps its size on screen. */
+/* In play it stands above the frame, on the canvas, and keeps its size on screen. It may run past a
+   narrow frame's right edge, as far as the script says there is room. */
 .proto-states.proto-above { transform: translateY(calc(-100% - 14px / var(--proto-k))); font-size: calc(13px / var(--proto-k)); }
+.proto-states.proto-above { width: max-content !important; max-width: calc(var(--proto-play-room) / var(--proto-k)); }
 .proto-states.proto-above .proto-button:not([aria-pressed="true"]) { background: var(--proto-ground); }
 .proto-states.proto-above .proto-button:not([aria-pressed="true"]):hover { background: var(--proto-fill-2); }
 .proto-far .proto-states:not(.proto-above) { visibility: hidden; }

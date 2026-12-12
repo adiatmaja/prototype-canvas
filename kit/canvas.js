@@ -1340,11 +1340,11 @@
       const x = (edge(left, 'right') ?? v.left) - v.left, y = (edge(top, 'bottom') ?? v.top) - v.top;
       return { x, y, w: (edge(right, 'left') ?? v.right) - v.left - x, h: v.height - y };
     }
-    function fitBox(b, margin, smooth) {
-      const a = clearArea(), w = a.w, h = a.h;
-      if (!ready || w <= 0 || h <= 0) return;
-      const k = clamp(Math.min(1, (w - 2 * margin) / b.w, (h - 2 * margin) / b.h), 0.03, 4);
-      cam = { k, x: a.x + (w - b.w * k) / 2 - b.x * k, y: a.y + (h - b.h * k) / 2 - b.y * k };
+    function fitBox(b, margin, smooth, above = margin) {
+      const a = clearArea(), w = a.w, h = a.h - above - margin;
+      if (!ready || w <= 0 || a.h <= 0) return;
+      const k = clamp(Math.min(1, (w - 2 * margin) / b.w, h / b.h), 0.03, 4);
+      cam = { k, x: a.x + (w - b.w * k) / 2 - b.x * k, y: a.y + above + (h - b.h * k) / 2 - b.y * k };
       apply(smooth);
     }
     function zoomAt(f, px, py) {
@@ -1388,9 +1388,17 @@
       emit('select', id);
     }
     function fitPlay() {
-      const b = frameBox(current), bezel = isPhone(current) ? BEZEL : 0;
-      // The state switch stands above the frame at a fixed size on screen, so it needs a taller margin.
-      fitBox({ x: b.x - bezel, y: b.y - bezel, w: b.w + 2 * bezel, h: b.h + 2 * bezel }, parts[current].states ? 60 : 32, false);
+      const b = frameBox(current), bezel = isPhone(current) ? BEZEL : 0, states = parts[current].states;
+      const box = { x: b.x - bezel, y: b.y - bezel, w: b.w + 2 * bezel, h: b.h + 2 * bezel };
+      fitBox(box, states ? 60 : 32, false);
+      // The state switch stands above the frame at a fixed size on screen, from the frame's left edge
+      // to the end of the clear area, so its rows follow from the zoom: fit, measure, fit again while it grows.
+      for (let above = 60, i = 0; states && i < 4; i++) {
+        states.style.setProperty('--proto-play-room', clearArea().w / 2 + (box.w / 2 - bezel) * cam.k - 24 + 'px');
+        const need = Math.ceil(states.getBoundingClientRect().height) + 26;
+        if (need <= above) break;
+        fitBox(box, 60, false, above = need);
+      }
     }
     function show(id) {
       if (openPopover) openPopover.close();
