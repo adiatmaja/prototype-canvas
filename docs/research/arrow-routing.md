@@ -26,7 +26,14 @@ buttons, and for keeping many arrows readable.
   place with another, because a control's line starts wherever the control is now, and a state
   change or a scroll must not make two lines meet; (2) back arrows, shown one screen at a time,
   share tracks with the back arrows of other screens; (3) a line that must cross a whole row runs
-  past the end of that row, not between its screens, so no screen moves for it.
+  past the end of that row, not between its screens, so no screen moves for it; (4) a screen's
+  name is drawn at a fixed size on screen, so it grows in board units as the view zooms out: the
+  room kept above a screen holds it down to a zoom of 0.4 (where the kit starts stepping detail
+  back), and below that a name may cover the end of a line; (5) when a screen's own controls fill
+  one side (a long list), the lines entering it that find no free place there enter by its other
+  side, the port-side form of counting capacity; (6) a skip along a row passes on the side its
+  controls stand. Routing every skip in one direction (forward above, back below) was tried and
+  dropped: a skip above the first row ran behind the names when the whole board was in view.
 - **Thin**: ELK's own spacing defaults (10 px) are for small diagrams; the kit keeps its own
   constants as the floor. The NP-hardness of ordering hyperedge segments (Eschbach et al.) is
   cited by the Kiel report, not read here.
