@@ -1046,8 +1046,9 @@
     //    or selection moves no frame and no other line, only a control's own stub. Each control counts
     //    where it stands then; one not shown then (a state, a tab or a closed part hides it) counts as
     //    the middle of its frame, so its stub may later cross a line that was placed without it.
-    // 6. A line enters a side clear of the frame's corners (EDGE). Where its place and its tracks
-    //    leave room, it runs straight or turns by a step of at least STEP, never by a kink.
+    // 6. A line enters a side clear of the frame's corners (EDGE; one straight in from next door may end
+    //    nearer, on the straight of the side). Where its place and its tracks leave room, it runs
+    //    straight or turns by a step of at least STEP, never by a kink.
     // A corner of radius r strays 0.29 r inside its bend: CORNER keeps that under a lane, so a turning line
     // never sweeps over the next track.
     const LANE = 18, END = 2 * LANE, CLEAR = 60, CORNER = 3 * LANE, NAME_K = 0.4, NAME_H = 28 / NAME_K;
@@ -1140,10 +1141,12 @@
     const rel = c => { const s = startOf(c), p = pos[c.from], z = size[c.from];
       return s ? { x: s.x + s.w / 2 - p.x, y: clamp(s.y + s.h / 2 - p.y, 4, z.h - 4) } : { x: z.w / 2, y: z.h / 2 }; };
     const band = r => ({ top: -NAME_H, bottom: rowBottom(r) - rows[r].y });   // in the row's own units
-    // Where a line may enter a side: clear of the frame's top and bottom by a phone's screen corner (38)
-    // and the half of a head (5.5 px on screen) that reaches past its line, at the zoom NAME_K. So no head
-    // sits on a corner down to that zoom; at full size it is more than a whole head's width.
+    // Where a line is given a place on a side: clear of the frame's top and bottom by a phone's screen
+    // corner (38) and the half of a head (5.5 px on screen) that reaches past its line, at the zoom NAME_K.
     const EDGE = 38 + 5.5 / NAME_K, slotRange = id => [EDGE, Math.min(size[id].h, 900) - EDGE];
+    // A line that runs straight in from next door may end nearer, anywhere on the straight of the side:
+    // the side falls back under its head by less than a pixel, and a step there would cost more.
+    const levelRange = id => [42, Math.min(size[id].h, 900) - 42];
     // A line to the frame next door enters level with its control; where that is too near a corner it
     // turns by a step deep enough to read as a turn (STEP), never by a kink.
     const STEP = 2 * CORNER, entryOf = (y, lo, hi) => (y < lo ? Math.min(hi, y + STEP) : y > hi ? Math.max(lo, y - STEP) : y);
@@ -1178,7 +1181,7 @@
       // A line to the frame next door runs straight when it is the only one between the two and no
       // control of the destination leaves level with it; else it gets a place of its own.
       trunks.forEach(t => {
-        const y = t.adjacent && entryOf(t.ys[0], ...slotRange(t.to));
+        const y = t.adjacent && entryOf(t.ys[0], ...levelRange(t.to));
         t.fixed = !t.adjacent || t.conns.length > 1 || trunks.some(q => q !== t && ((q.adjacent && q.from === t.from && q.to === t.to) ||
           (q.from === t.to && q.right === t.inRight && q.ys.some(v => Math.abs(v - y) < LANE))));
       });
@@ -1193,12 +1196,12 @@
       const mean = t => t.ys.reduce((a, b) => a + b, 0) / t.ys.length;
       // Lines that cross a whole gap between neighbours, either way, keep apart too.
       const across = new Map(), pair = t => [t.from, t.to].sort().join(' ');
-      trunks.forEach(t => { if (!t.fixed) across.set(pair(t), [...(across.get(pair(t)) || []), [entryOf(t.ys[0], ...slotRange(t.to)), t]]); });
+      trunks.forEach(t => { if (!t.fixed) across.set(pair(t), [...(across.get(pair(t)) || []), [entryOf(t.ys[0], ...levelRange(t.to)), t]]); });
       // Returns the lines that found no free place on this side.
       const place = list => {
         const T = list[0].to, rt = rowOf[T], [lo, hi] = slotRange(T), side = list[0].inRight, crowded = [];
         const taken = trunks.filter(t => t.from === T && t.right === side).flatMap(t => t.ys);
-        list.filter(t => !t.fixed).forEach(t => { taken.push(entryOf(t.ys[0], lo, hi)); });
+        list.filter(t => !t.fixed).forEach(t => { taken.push(entryOf(t.ys[0], ...levelRange(T))); });
         const entering = list.filter(t => t.fixed), edge = side ? pos[T].x + size[T].w : pos[T].x, far = t => Math.abs(mid(t.from) - edge);
         const above = entering.filter(t => !t.adjacent && t.gIn < rt).sort((p, q) => far(p) - far(q));
         const below = entering.filter(t => !t.adjacent && t.gIn >= rt).sort((p, q) => far(q) - far(p));
@@ -1240,7 +1243,7 @@
         const sideA = t.right ? -1 : 1, sideT = t.inRight ? -1 : 1;   // where the frame lies, seen from its gap
         if (t.adjacent) {
           t.ty = t.fixed ? t.slot : null;
-          const ty = t.ty ?? entryOf(t.ys[0], ...slotRange(T));
+          const ty = t.ty ?? entryOf(t.ys[0], ...levelRange(T));
           t.out = { lo: Math.min(...t.ys, ty), hi: Math.max(...t.ys, ty), conns: [...t.ys.map(y => [y, sideA]), [ty, sideT]], group: t.group };
           vgap(ra, Math.max(idx[A], idx[T])).segs.push(t.out);
           return;
@@ -1391,7 +1394,7 @@
         const s = startOf(c);
         if (!s) return;
         const sy = clamp(s.y + s.h / 2, A.y + 4, A.y + A.h - 4), x0 = s.unseen ? edge : clamp(t.right ? s.x + s.w : s.x, A.x, A.x + A.w);
-        const ty = typeof t.ty === 'number' ? T.y + t.ty : T.y + entryOf(sy - T.y, ...slotRange(t.to));
+        const ty = typeof t.ty === 'number' ? T.y + t.ty : T.y + entryOf(sy - T.y, ...levelRange(t.to));
         const tail = t.adjacent ? [{ x: t.X, y: ty }, { x: t.edgeT, y: ty }] : t.tail;
         starts.push({ c, sy, x0, tail, turn: Math.sign(tail[0].y - sy), reach: Math.abs(tail[0].y - sy) });
       });
