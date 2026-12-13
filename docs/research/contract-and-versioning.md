@@ -35,11 +35,38 @@ Fetched 2026-12-09, while re-checking the design before it was written.
   Spec Kit's specification template uses for acceptance scenarios. Deviations: no feature file and
   no Spec Kit folder layout; the text is copied, not written to disk, and it states only what the
   board's markup says.
+- **An option chosen as the board opens** (added 2026-12-13): the author writes
+  `data-proto-chosen` on the option, the same attribute the kit keeps afterwards. HTML does this
+  for its own controls: `checked` and `selected` in the markup give the default, and the browser
+  holds the current choice from then on. The ARIA states were weighed and left: `aria-checked` and
+  `aria-selected` are defined only on the roles the standard lists (radio, option, tab and a few
+  more), and an option on a screen may be any element. A tab is on that list, so a tab keeps
+  `aria-selected="true"`.
+- **A field's value per state** (added 2026-12-13): one attribute on the field,
+  `data-proto-value='{"wrong": "1234"}'`, a JSON object from a state's name to the text the field
+  holds in it. In a state it does not name, the field holds its own default, which HTML already
+  defines (an input's `value`, a textarea's content, a select's `selected` option). A name-to-text
+  map in one attribute is written as JSON by htmx (`hx-vals`) and Stimulus (an Object value).
+  Weighed and left: one attribute per state (`data-proto-value-wrong`), because HTML lower-cases
+  attribute names and a state's name may hold capitals; a list such as `wrong: 1234; ok: 5678`,
+  as `style` has, because a value that holds the separator would need an escape rule of the kit's
+  own, where JSON's is a standard.
+- **A screen's state in a link** (added 2026-12-13): `#frame-id@state`, and
+  `#play:frame-id@state`, the form `data-proto-to` already has. A fragment may hold `@` and `:`
+  as written (RFC 3986), and a browser's URL parser leaves both alone, so the address reads as the
+  attribute does.
+- **Words of a row in a quote** (added 2026-12-13): an element's quote gets a space where the
+  browser's own `innerText` would put a tab or a line break: between table cells, and at the edge
+  of any box that is not inline. `innerText` itself is not used, because for an element that is not
+  rendered it returns the text run together, and a frame may be hidden when its quote is read; the
+  kit reads the computed `display` and does the same. Deviation: every such break becomes one
+  space, since a quote is one line.
 - **Thin**: the code-search counts are GitHub's approximate totals for one attribute name each, not
   a survey. No evidence was sought on how other kits ship their rules to a coding agent. For the
   build spec, state-chart formats (SCXML, diagram languages) were not looked up: the board is
   already the machine-readable flow. Whether an agent builds better from given, when, then lines
-  than from prose was not measured.
+  than from prose was not measured. For a field's value per state, how other prototyping tools
+  write it was not surveyed; the two libraries cited show the syntax in use, not the feature.
 
 | URL | Fetched | HTTP | Quoted line(s) | Used for | Verdict |
 |---|---|---|---|---|---|
@@ -55,3 +82,12 @@ Fetched 2026-12-09, while re-checking the design before it was written.
 | https://agents.md/ | 2026-12-10 | 200, 81.690 B | "A simple, open format for guiding coding agents, used by over 60k open-source projects." · "AGENTS.md is just standard Markdown. Use any headings you like; the agent simply parses the text you provide." | Markdown as the format of a text an agent is given to work from | SAYS IT (the count is the page's own) |
 | https://raw.githubusercontent.com/github/spec-kit/main/templates/spec-template.md (GitHub Spec Kit, specification template) | 2026-12-10 | 200, 4.556 B | "## User Scenarios & Testing *(mandatory)*" · "1. **Given** [initial state], **When** [action], **Then** [expected outcome]" | Writing what a control does as given, when, then | SAYS IT |
 | https://cucumber.io/docs/gherkin/reference/ | 2026-12-10 | 200, 86.203 B | "Given steps are used to describe the initial context of the system - the scene of the scenario." · "When steps are used to describe an event, or an action." · "Then steps are used to describe an expected outcome, or result." | What each of the three words means in a control's line | SAYS IT |
+| https://html.spec.whatwg.org/multipage/input.html (HTML Living Standard) | 2026-12-13 | 200, 697.935 B | "The value content attribute gives the default value of the input element." · "The checked content attribute is a boolean attribute that gives the default checkedness of the input element." | The markup gives a control's default and the browser keeps the current value: the model for a chosen option and for a field outside the states it names | SAYS IT |
+| https://html.spec.whatwg.org/multipage/form-elements.html (HTML Living Standard) | 2026-12-13 | 200, 458.846 B | "The selected attribute is a boolean attribute. It represents the default selectedness of the element." · "The reset algorithm for textarea elements is to set the user validity to false, the dirty value flag back to false, and the raw value to its child text content." | The default of a select's option and of a textarea | SAYS IT |
+| https://w3c.github.io/aria/ (WAI-ARIA, Editor's Draft; https://www.w3.org/TR/wai-aria-1.2/ answered 403 to curl with a browser User-Agent and its Wayback copy 429) | 2026-12-13 | 200, 1.938.301 B | "Use of a given state or property is not defined when used on roles other than those listed." · aria-checked "Used in Roles: checkbox menuitemcheckbox menuitemradio option radio switch" · aria-selected "Used in Roles: gridcell option row tab" | Why an ARIA state is not the mark of a chosen option on any element, and why a tab keeps `aria-selected` | SAYS IT (the draft, not the Recommendation) |
+| https://htmx.org/attributes/hx-vals/ | 2026-12-13 | 200, 12.335 B | "By default, the value of this attribute is a list of name-expression values in JSON (JavaScript Object Notation) format." · "The hx-vals attribute requires valid JSON syntax." | A name-to-value map in one attribute, written as JSON | SAYS IT |
+| https://stimulus.hotwired.dev/reference/values | 2026-12-13 | 200, 28.049 B | the type table: "Object JSON.stringify(object) JSON.parse(value)" | The same, in a second library in wide use | SAYS IT |
+| https://www.rfc-editor.org/rfc/rfc8259.txt (JSON, Internet Standard, December 2017) | 2026-12-13 | 200, 28.360 B | 7: "All Unicode characters may be placed within the quotation marks, except for the characters that MUST be escaped: quotation mark, reverse solidus, and the control characters (U+0000 through U+001F)." | Any text a field can hold can be written, by a rule that is a standard | SAYS IT |
+| https://html.spec.whatwg.org/multipage/dom.html (HTML Living Standard) | 2026-12-13 | 200, 441.065 B | "All attribute names on HTML elements in HTML documents get ASCII-lowercased automatically" · "If element is not being rendered or if the user agent is a non-CSS user agent, then return element's descendant text content." · "If node's computed value of 'display' is 'table-cell', and node's CSS box is not the last 'table-cell' box of its enclosing 'table-row' box, then append a string containing a single U+0009 TAB code point to items." · "If node's used value of 'display' is block-level or 'table-caption', then append 1 (a required line break count) at the beginning and end of items." | Why a state's name cannot be part of an attribute's name; where a quote gets a space, and why `innerText` itself is not read | SAYS IT |
+| https://www.rfc-editor.org/rfc/rfc3986.txt (URI Generic Syntax, Internet Standard, January 2005) | 2026-12-13 | 200, 141.811 B | 3.5: `fragment = *( pchar / "/" / "?" )` · 3.3: `pchar = unreserved / pct-encoded / sub-delims / ":" / "@"` | `@` and `:` may stand in a link's fragment as written | SAYS IT |
+| https://url.spec.whatwg.org/ (URL Living Standard) | 2026-12-13 | 200, 749.589 B | "The fragment percent-encode set is a percent-encode set consisting of the C0 control percent-encode set and U+0020 SPACE, U+0022 […], U+003C […], U+003E […], and U+0060 […]." | A browser does not rewrite `@` or `:` in a fragment | SAYS IT |
