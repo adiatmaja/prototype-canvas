@@ -3,7 +3,7 @@
 Versions follow [Semantic Versioning](https://semver.org/). The public interface is the attribute
 contract in [`kit/README.md`](kit/README.md); every change to it gets a line here.
 
-## Unreleased
+## 0.6.0 (2026-12-13)
 
 - Canvas and Play stand in the middle of the top bar, or as near it as the tools leave room for;
   "Playing as" now follows the board's name, so nothing in the bar moves when play starts.
@@ -33,8 +33,8 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
   kept clear at 40 % zoom and above; further out the name, drawn at a fixed size, may still
   cover the end of a line.
 - Arrows are gathered and ordered: a screen's controls that lead to one screen share one line,
-  each line keeps a track of its own, a head keeps off a screen's corner, and nothing moves when
-  a state, a scroll or a selection changes.
+  each line has a track of its own and keeps it when a state, a scroll or a selection changes, and
+  a head keeps off a screen's corner.
 - An arrow on the canvas can be pointed at and clicked: pointed at, it lights up, the others step
   back and a label names its two screens; clicked, the canvas moves to the screen it leads to. After
   that move, or after following a screen's own button, the arrow taken stays lit for a moment.
