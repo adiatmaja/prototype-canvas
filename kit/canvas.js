@@ -248,9 +248,8 @@
   // scrolled, so whoever does it notes the offsets first and sets them again after.
   const scrollsIn = el => [el, ...el.querySelectorAll('*')].filter(n => n.scrollTop || n.scrollLeft).map(n => [n, n.scrollTop, n.scrollLeft]);
   const putScrolls = list => list.forEach(([n, top, left]) => { n.scrollTop = top; n.scrollLeft = left; });
-  // A space goes where innerText would break the line: at <br> and at the edges of every box that is
-  // not inline. Style is read on the file's nodes, so a previewed screen is read through asFile.
-  // joined runs the words together: the form a pin may have been stored in.
+  // A space where innerText breaks a line, read on the file's nodes; an element a state or tab hides
+  // is parted in every state, so a quote never changes with the state. joined: an older pin's form.
   function quoteOf(el, joined) {
     const cut = text => (text.length > 40 ? text.slice(0, 39) + '…' : text);
     const label = el.getAttribute(P + 'label');
@@ -261,7 +260,8 @@
       if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) { text += node.data; return; }
       if (node.nodeType !== Node.ELEMENT_NODE) return;
       if (node.localName === 'br') { text += ' '; return; }
-      const display = getComputedStyle(node).display, edge = display === 'inline' || display === 'contents' ? '' : ' ';
+      const display = getComputedStyle(node).display, toggled = node.hasAttribute(P + 'when') || node.hasAttribute(P + 'panel');
+      const edge = !toggled && (display === 'inline' || display === 'contents') ? '' : ' ';
       text += edge;
       [...(previews.get(node) || node.childNodes)].forEach(walk);
       text += edge;
