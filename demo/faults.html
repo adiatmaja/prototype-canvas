@@ -52,6 +52,7 @@
       <button data-proto-to="f-needs-input">Needs input</button>
       <button data-proto-to="f-value-json">Value, not JSON</button>
       <button data-proto-to="f-value-field">Value, not a field</button>
+      <button data-proto-to="f-value-state">Value, no such state</button>
       <button data-proto-to="f-below">Below</button>
       <button data-proto-to="f-attr">Attribute</button>
       <button data-proto-to="f-status">Status</button>
@@ -125,6 +126,10 @@
 
   <section id="f-value-field" data-proto-frame="phone" data-proto-name="Value on something that is not a text field" data-proto-states="empty wrong">
     <div><input type="checkbox" data-proto-value='{"wrong": "on"}'><button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button></div>
+  </section>
+
+  <section id="f-value-state" data-proto-frame="phone" data-proto-name="Value names a state the frame does not list" data-proto-states="empty wrong">
+    <div><input data-proto-value='{"locked": "1234"}'><button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button></div>
   </section>
 
   <section id="f-below" data-proto-frame="phone" data-proto-name="Below names a missing frame" data-proto-below="no-frame-above">

@@ -37,8 +37,8 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
   the items of a flex row. A row reads "Hedge trimmer Shelf E2 Free", no longer
   "Hedge trimmerShelf E2Free"; `<b>Hed</b>ge` still reads "Hedge". A comment stored before keeps
   its element and takes the spaced quote.
-- The contract keeps every name and gains two forms: `data-proto-chosen` written by the author on
-  one option of a group, and `@state` in a link.
+- The contract keeps every name and gains one, `data-proto-value`, and two forms:
+  `data-proto-chosen` written by the author on one option of a group, and `@state` in a link.
 
 ## 0.6.0 (2026-12-13)
 
