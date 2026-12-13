@@ -26,7 +26,8 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
   selects the frame in that state, and `#play:m-ask@check` plays from it. The address carries
   `@state` while the frame shown is in a state other than its first, and follows every change of
   state; a link without one reads as before. A state the frame does not list is ignored.
-- The contract is unchanged.
+- The contract keeps every name and gains two forms: `data-proto-chosen` written by the author on
+  one option of a group, and `@state` in a link.
 
 ## 0.6.0 (2026-12-13)
 
