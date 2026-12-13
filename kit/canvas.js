@@ -1625,6 +1625,7 @@
       over.classList.toggle('proto-far', cam.k < FAR);
       over.classList.toggle('proto-tiny', cam.k < 0.15);
       if (cam.k !== shownZoom) { shownZoom = cam.k; emit('zoom', cam.k); }
+      point(null);   // the camera moves under a pointer that stays put: the arrow it named has moved away
     }
     // The bar and the panels are docked over the edges of the canvas: the part of the viewport they
     // leave uncovered, hairlines excluded. A hidden panel counts as absent; the stylesheet keeps at
@@ -1858,7 +1859,6 @@
       return false;
     };
     viewport.addEventListener('wheel', e => {
-      point(null);   // the camera moves under a pointer that stays put: the line it named may be gone
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
         const r = viewport.getBoundingClientRect();
