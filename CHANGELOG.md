@@ -35,6 +35,10 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
 - Arrows are gathered and ordered: a screen's controls that lead to one screen share one line,
   each line keeps a track of its own, a head keeps off a screen's corner, and nothing moves when
   a state, a scroll or a selection changes.
+- An arrow on the canvas can be pointed at and clicked: pointed at, it lights up, the others step
+  back and a label names its two screens; clicked, the canvas moves to the screen it leads to. After
+  that move, or after following a screen's own button, the arrow taken stays lit for a moment.
+  A drag that starts on an arrow still pans.
 - The contract keeps every name. `kit/README.md` now states what `data-proto-needs-input` already
   took: a CSS selector inside the frame, for one field or several, of which every shown one must
   hold text. "Outside the frames" gains a row for an icon sprite.

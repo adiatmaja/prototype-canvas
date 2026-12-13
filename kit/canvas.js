@@ -1387,7 +1387,7 @@
     // screen itself: there it is faint and has no casing, so it does not strike out the words of the
     // controls it passes; the full line and its casing start at the frame's edge. Of the stubs that turn
     // one way into the trunk, the farthest draws the trunk; the others end on it.
-    function drawTrunk(t, lit) {
+    function drawTrunk(t, lit, i) {
       const A = frameBox(t.from), T = frameBox(t.to), edge = t.right ? A.x + A.w : A.x;
       const starts = [];
       t.conns.forEach(c => {
@@ -1418,26 +1418,66 @@
         if (lit && lit.id === t.from && lit.number === p.c.control.number) own = p;
       });
       const related = selected && (t.from === selected || t.to === selected);
-      const look = `proto-arrow proto-${t.kind}${related ? ' proto-related' : selected ? ' proto-dim' : ''}`;
+      const look = `proto-arrow proto-${t.kind}${related ? ' proto-related' : selected ? ' proto-dim' : ''}` +
+        `${t === pointed ? ' proto-pointed' : ''}${arrived && arrived.t === t && arrived.on ? ' proto-arrived' : ''}`;
       const head = q => `<path class="proto-arrow-head" d="M1 0L-10 -5.5L-10 5.5z" style="transform:translate(${q.end.x}px,${q.end.y}px) rotate(${q.angle}deg) scale(calc(1 / var(--proto-k)))"/>`;
-      let out = `<g class="${look}"><path class="proto-arrow-halo" d="${d}"/><path class="proto-arrow-line proto-arrow-inside" d="${inside}"/>` +
+      // The hit path takes the outside line only: the faint stretch over the screen leaves the screen clickable.
+      let out = `<g class="${look}" data-trunk="${i}"><path class="proto-arrow-halo" d="${d}"/><path class="proto-arrow-hit" d="${d}"/><path class="proto-arrow-line proto-arrow-inside" d="${inside}"/>` +
         `<path class="proto-arrow-line" d="${d}"/>${dots}${head(g)}</g>`;
       // The control pointed at: its own line from its dot to the head, drawn over the trunk.
       if (own) {
         const o = full(own);
-        out += `<g class="${look} proto-lit"><path class="proto-arrow-halo" d="${o.d}"/><path class="proto-arrow-line proto-arrow-inside" d="M${own.x0} ${own.sy}L${edge} ${own.sy}"/>` +
+        out += `<g class="${look} proto-lit" data-trunk="${i}"><path class="proto-arrow-halo" d="${o.d}"/><path class="proto-arrow-hit" d="${o.d}"/><path class="proto-arrow-line proto-arrow-inside" d="M${own.x0} ${own.sy}L${edge} ${own.sy}"/>` +
           `<path class="proto-arrow-line" d="${o.d}"/><circle class="proto-arrow-dot" r="3.5" style="transform:translate(${own.x0}px,${own.sy}px) scale(calc(1 / var(--proto-k)))"/>${head(o)}</g>`;
       }
       return out;
     }
     function drawArrows() {
       let out = '', top = '';
-      trunks.forEach(t => {
-        if (t.kind === 'back' && selected !== t.from) return;
+      trunks.forEach((t, i) => {
+        if (t.kind === 'back' && selected !== t.from && !(arrived && arrived.t === t)) return;
         const isLit = lit && lit.id === t.from && t.conns.some(c => c.control.number === lit.number);
-        if (isLit) top += drawTrunk(t, lit); else out += drawTrunk(t, null);
+        if (isLit) top += drawTrunk(t, lit, i); else out += drawTrunk(t, null, i);
       });
       arrows.innerHTML = out + top;
+      if (pointed && !arrows.querySelector('.proto-pointed')) point(null);
+    }
+    // The arrow under the pointer: lit, the others dimmed, its two ends named. Classes only, as a
+    // redraw of every arrow on each move costs too much on a large board.
+    let pointed = null, arrived = null, arriveTimer = 0;
+    const arrowTip = make('div', 'proto-tip');
+    arrowTip.hidden = true;
+    arrowTip.setAttribute('aria-hidden', 'true');
+    shell.appendChild(arrowTip);
+    function point(i, e) {
+      const t = i == null ? null : trunks[i];
+      if (t !== pointed) {
+        arrows.querySelectorAll('.proto-pointed').forEach(g => g.classList.remove('proto-pointed'));
+        if (t) arrows.querySelectorAll(`[data-trunk="${i}"]`).forEach(g => g.classList.add('proto-pointed'));
+        arrows.classList.toggle('proto-pointing', !!t);
+        pointed = t;
+        arrowTip.hidden = !t;
+        if (t) arrowTip.textContent = F[t.from].name + ' → ' + F[t.to].name;
+      }
+      if (!t || !e) return;
+      // Beside the pointer, inside the part of the canvas the bar and the panels leave uncovered.
+      const v = viewport.getBoundingClientRect(), a = clearArea(), w = arrowTip.offsetWidth, h = arrowTip.offsetHeight;
+      const x0 = v.left + a.x + 8, y0 = v.top + a.y + 8, x1 = v.left + a.x + a.w - w - 8, y1 = v.top + a.y + a.h - h - 8;
+      arrowTip.style.left = clamp(e.clientX + 14, x0, x1) + 'px';
+      arrowTip.style.top = (e.clientY + 18 <= y1 ? e.clientY + 18 : clamp(e.clientY - h - 12, y0, y1)) + 'px';
+    }
+    // The arrow just followed stays lit a moment after the move, so the viewer sees which one brought them.
+    function arrive(t) {
+      clearTimeout(arriveTimer);
+      arrived = t ? { t, on: true } : null;
+      if (!t) return;
+      redraw();
+      arriveTimer = setTimeout(() => {
+        arrived.on = false;
+        arrows.querySelectorAll('.proto-arrived').forEach(g => g.classList.remove('proto-arrived'));
+        // A back arrow is drawn only while its own screen is selected: it goes once its light has faded.
+        arriveTimer = setTimeout(() => { arrived = null; if (t.kind === 'back') redraw(); }, 400);
+      }, 1700);
     }
 
     // ---------- Marks on the frames: numbers, outlines, questions ----------
@@ -1566,7 +1606,7 @@
       showPreviews();   // first: a preview reflows its screen, and what follows is measured after it
       if (picking) showTarget(picking.el);   // a state change or a scroll moves or hides it
       marks.textContent = '';
-      if (mode === 'play') { arrows.innerHTML = ''; drawMarks(current); return; }
+      if (mode === 'play') { arrows.innerHTML = ''; point(null); drawMarks(current); return; }
       ids.forEach(drawMarks);
       drawArrows();
     }
@@ -1702,12 +1742,16 @@
     }
 
     // ---------- Clicks on the screens ----------
-    function follow(o) {
+    function follow(o, control) {
       const target = F[o.frame];
       if (!target) return;
       if (o.state && target.states.includes(o.state)) behaviour.setState(target.el, o.state);
       // An outcome that stays on the frame already in hand changes its state and moves nothing.
-      if (mode === 'play') { if (o.frame !== current) show(o.frame); } else if (o.frame !== selected) focus(o.frame);
+      if (mode === 'play') { if (o.frame !== current) show(o.frame); }
+      else if (o.frame !== selected) {
+        arrive(trunks.find(t => t.to === o.frame && t.conns.some(c => c.control.el === control)));
+        focus(o.frame);
+      }
     }
     function offer(control, outcomes) {
       const own = control.closest(sel('frame')).id;
@@ -1719,7 +1763,7 @@
         b.type = 'button';
         b.appendChild(make('span', '', o.frame === own ? 'Stays on this screen' : F[o.frame].name));
         if (o.state) b.appendChild(make('span', 'proto-quiet', o.state));
-        b.addEventListener('click', () => { box.close(); follow(o); });
+        b.addEventListener('click', () => { box.close(); follow(o, control); });
         list.appendChild(b);
       });
       box = popover(control, list);
@@ -1734,7 +1778,7 @@
       e.preventDefault();
       if (control.disabled) return;   // on a link or a hotspot "disabled" is only a property; the click still arrives
       const outcomes = behaviour.outcomes(control).filter(o => F[o.frame]);
-      if (outcomes.length === 1) follow(outcomes[0]);
+      if (outcomes.length === 1) follow(outcomes[0], control);
       else if (outcomes.length) offer(control, outcomes);
       else {
         const lost = behaviour.outcomes(control).map(o => o.frame).filter(Boolean);
@@ -1754,7 +1798,8 @@
     viewport.addEventListener('pointerdown', e => {
       const t = e.target;
       if (t.closest('.proto-states, .proto-pill')) return;
-      const onScreen = t.closest(sel('frame'));
+      const onScreen = t.closest(sel('frame')), hit = t.closest('.proto-arrow-hit');
+      point(null);
       // While picking, a press lands on the catcher: it picks when it does not move; when it does, it
       // scrolls the screen's list it started on, as a drag there does outside a pick, or else pans.
       const press = !!picking && e.button === 0 && !space;
@@ -1762,7 +1807,8 @@
       const area = press ? listAt(e.clientX, e.clientY) : null;
       drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, press, area,
         top: area && area.scrollTop, scale: area && (area.getBoundingClientRect().height / area.offsetHeight || 1),
-        pick: !press && e.button === 0 && !space && mode === 'canvas' ? frameAt(t) : undefined };
+        pick: !press && e.button === 0 && !space && mode === 'canvas' && !hit ? frameAt(t) : undefined,
+        arrow: !press && e.button === 0 && !space && hit ? trunks[hit.parentNode.dataset.trunk] : null };
       viewport.setPointerCapture(e.pointerId);
       viewport.classList.add('proto-dragging');
       e.preventDefault();
@@ -1779,6 +1825,7 @@
     const release = e => {
       // A press that did not move is a click: on a name it selects that frame, on the ground it deselects.
       if (drag && !drag.moved && drag.pick !== undefined) select(drag.pick);
+      if (drag && !drag.moved && drag.arrow) { arrive(drag.arrow); focus(drag.arrow.to); }
       if (drag && !drag.moved && drag.press && picking) pickAt(e.clientX, e.clientY);
       if (drag && drag.moved && drag.area && picking) showTarget(elementAt(e.clientX, e.clientY) || null);
       if (drag && drag.moved) {   // the click that ends a drag must not press the control under the pointer
@@ -1798,7 +1845,11 @@
       if (name) focus(idOf.get(name));
     });
     viewport.addEventListener('pointerover', e => setHover(mode === 'canvas' ? frameAt(e.target) : null));
-    viewport.addEventListener('pointerleave', () => setHover(null));
+    viewport.addEventListener('pointerleave', () => { setHover(null); point(null); });
+    viewport.addEventListener('pointermove', e => {
+      const hit = !drag && mode === 'canvas' && e.target instanceof Element && e.target.closest('.proto-arrow-hit');
+      point(hit ? hit.parentNode.dataset.trunk : null, e);
+    });
     const scrollsItself = el => {
       for (let e = el; e instanceof Element && e !== world; e = e.parentElement) {
         const o = getComputedStyle(e).overflowY;
@@ -1807,6 +1858,7 @@
       return false;
     };
     viewport.addEventListener('wheel', e => {
+      point(null);   // the camera moves under a pointer that stays put: the line it named may be gone
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
         const r = viewport.getBoundingClientRect();
@@ -2472,7 +2524,7 @@
         setTimeout(() => { specWords.textContent = 'Copy build spec'; }, 1600);
       }));
       const how = block('Moving around');
-      ['Click a screen to read its notes here. Click a button on it to follow its arrow.',
+      ['Click a screen to read its notes here. Click a button on it, or an arrow, to go where it leads.',
         'Drag or scroll to pan. Hold Control and scroll to zoom, or press + and -.',
         'Shift+1 fits the whole board, Shift+2 the selected screen. Escape deselects.',
       ].forEach(line => add(how, 'p', 'proto-in-line', line));
