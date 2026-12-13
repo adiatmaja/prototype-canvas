@@ -1444,7 +1444,7 @@
     }
     // The arrow under the pointer: lit, the others dimmed, its two ends named. Classes only, as a
     // redraw of every arrow on each move costs too much on a large board.
-    let pointed = null, arrived = null, arriveTimer = 0;
+    let pointed = null, arrived = null, arriveTimer = 0, dimTimer = 0;
     const arrowTip = make('div', 'proto-tip');
     arrowTip.hidden = true;
     arrowTip.setAttribute('aria-hidden', 'true');
@@ -1454,7 +1454,9 @@
       if (t !== pointed) {
         arrows.querySelectorAll('.proto-pointed').forEach(g => g.classList.remove('proto-pointed'));
         if (t) arrows.querySelectorAll(`[data-trunk="${i}"]`).forEach(g => g.classList.add('proto-pointed'));
-        arrows.classList.toggle('proto-pointing', !!t);
+        // The others step back once the pointer rests on a line: one crossed on the way must not flash the board.
+        clearTimeout(dimTimer);
+        if (t) dimTimer = setTimeout(() => arrows.classList.add('proto-pointing'), 120); else arrows.classList.remove('proto-pointing');
         pointed = t;
         arrowTip.hidden = !t;
         if (t) arrowTip.textContent = F[t.from].name + ' → ' + F[t.to].name;
