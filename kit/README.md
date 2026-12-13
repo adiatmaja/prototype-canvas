@@ -298,8 +298,9 @@ These headings are stable, in this order:
 | `## Screens` | One `### <id> "<name>"` per screen, in board order, whatever its status |
 
 Under each screen: its section, size and status (from `data-proto-status`), its note, its states,
-the options its markup marks chosen as it opens, its controls, the fields with a text per state, and its
-open questions. Each control's outcomes are written as given / when / then:
+the options its markup marks chosen as it opens (by state, where they stand in a part shown per
+state), its controls, the fields with a text per state, and its open questions. Each control's
+outcomes are written as given / when / then:
 `Given` only where the board states a condition (an option chosen, a field to fill, a state in which
 the control is disabled). Where a control has several outcomes and the markup gives no condition,
 the spec says so. `(a way back)` marks a control that returns to an earlier screen, and `(a branch

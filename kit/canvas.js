@@ -33,6 +33,8 @@
   // textarea or a select. The value maps a state's name to the text, or is null when it is not that.
   const TEXT_TYPES = ['text', 'search', 'tel', 'url', 'email', 'password', 'number'];
   const holdsText = el => el.localName === 'textarea' || el.localName === 'select' || (el.localName === 'input' && TEXT_TYPES.includes(el.type));
+  // The browser's own answer: a number field empties itself of a text that is no number.
+  const keepsNumber = text => { const probe = document.createElement('input'); probe.type = 'number'; probe.value = text; return probe.value !== ''; };
   function valuesOf(el) {
     try {
       const map = JSON.parse(el.getAttribute(P + 'value'));
@@ -149,8 +151,8 @@
         else Object.keys(values).forEach(state => {
           const text = values[state];
           if (!listed.includes(state)) add('error', frame, describe(el) + ' holds a text in the state "' + state + '", which this frame does not list');
-          else if (el.localName === 'select' ? ![...el.options].some(o => o.value === text) : el.type === 'number' && text.trim() !== '' && !isFinite(text))
-            add('error', frame, describe(el) + ' cannot hold "' + short(text) + '", its text in the state "' + state + '": ' + (el.localName === 'select' ? 'no option has that value' : 'it is not a number'));
+          else if (el.localName === 'select' ? ![...el.options].some(o => o.value === text) : el.type === 'number' && text !== '' && !keepsNumber(text))
+            add('error', frame, describe(el) + ' cannot hold "' + (text.length > 40 ? text.slice(0, 39) + '…' : text) + '", its text in the state "' + state + '": ' + (el.localName === 'select' ? 'no option has that value' : 'it is not a number'));
         });
       }
       if (el.hasAttribute(P + 'kind') && !KINDS.includes(el.getAttribute(P + 'kind')))
@@ -310,7 +312,7 @@
     const hit = known.get(key);
     // The spaces follow how the board draws the element now, which a state or a choice may change:
     // the letters confirm the element, up to where either quote was cut.
-    const letters = q => q.replace(/\s+/g, '').replace(/…$/, ''), cut = q => q.length === 40 && q.endsWith('…');
+    const cut = q => q.length === 40 && q.endsWith('…'), letters = q => (cut(q) ? q.slice(0, -1) : q).replace(/\s+/g, '');
     const a = letters(pin.quote), b = hit ? letters(hit.quote) : '';
     if (!hit || !(a === b || (cut(pin.quote) && b.startsWith(a)) || (cut(hit.quote) && a.startsWith(b)))) return null;
     if (pin.quote === hit.joined && pin.quote !== hit.quote) {
@@ -625,6 +627,15 @@
   const SVG = 'http://www.w3.org/2000/svg';
   const sel = name => '[' + P + name + ']';
   const attr = (el, name) => el.getAttribute(P + name);
+  // The states an element is shown in, [] for all of them: every part around it that a state shows must be showing.
+  const shownIn = (node, frameEl) => {
+    let states = null;
+    for (let part = node.closest(sel('when')); part && frameEl.contains(part); part = part.parentElement && part.parentElement.closest(sel('when'))) {
+      const own = (attr(part, 'when') || '').split(/\s+/).filter(Boolean);
+      states = states ? states.filter(s => own.includes(s)) : own;
+    }
+    return states || [];
+  };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   function make(tag, className, text) {
     const el = document.createElement(tag);
@@ -668,12 +679,11 @@
           const outcomes = parseDestinations(attr(control, 'to'), id).map((d, i) =>
             ({ ...d, kind: i ? 'branch' : KINDS.includes(kind) ? kind : 'main', from: 'control' }));
           if (control.hasAttribute(P + 'needs-choice')) fromOptions.forEach(o => outcomes.push({ ...o }));
-          const part = control.closest(sel('when'));
           return {
             el: control, number: control.hasAttribute(P + 'action') ? ++number : null,
             label: attr(control, 'label') || text(control),
             action: attr(control, 'action') || '', requires: attr(control, 'requires') || '', outcomes,
-            shown: part && el.contains(part) ? (attr(part, 'when') || '').split(/\s+/).filter(Boolean) : [],
+            shown: shownIn(control, el),
           };
         });
       });
@@ -764,7 +774,7 @@
       // Options of a part shown per state are chosen in that state, not all at once: one line for each.
       const opening = new Map();
       [...el.querySelectorAll(sel('option'))].filter(o => chosenAtOpen.has(o)).forEach(o => {
-        const part = o.closest(sel('when')), where = part && el.contains(part) ? (attr(part, 'when') || '').split(/\s+/).filter(Boolean).map(s => '"' + s + '"').join(' or ') : '';
+        const where = shownIn(o, el).map(s => '"' + s + '"').join(' or ');
         opening.set(where, [...(opening.get(where) || []), '"' + (collapse(attr(o, 'label')) || text(o)) + '"']);
       });
       if (opening.size) out.push('', ...[...opening].map(([where, names]) =>
