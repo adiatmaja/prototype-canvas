@@ -313,8 +313,12 @@ Build from it:
 |---|---|
 | `board.html#frame-id` | The canvas with that frame selected and in view |
 | `board.html#play:frame-id` | Play, on that frame |
+| `board.html#frame-id@state` and `board.html#play:frame-id@state` | The same, with the frame shown in that state |
 
-A link to a frame that does not exist opens the board in its normal first view.
+A link to a frame that does not exist opens the board in its normal first view. A state the frame
+does not list is ignored: the link opens the frame as it would without `@state`. While the selected
+(or played) frame shows a state other than its first, the address carries `@state`, so it can be
+copied as it is.
 
 ## What the kit does not do
 

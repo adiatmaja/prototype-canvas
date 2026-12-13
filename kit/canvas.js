@@ -1691,7 +1691,10 @@
 
     // ---------- Selection, canvas and play ----------
     function writeHash() {
-      const hash = mode === 'play' ? '#play:' + current : selected ? '#' + selected : '';
+      // The first state is how a frame opens, so only another state is written: old links read the same.
+      const id = mode === 'play' ? current : selected, state = id && behaviour.state(F[id].el);
+      const at = state && state !== F[id].states[0] ? '@' + state : '';
+      const hash = mode === 'play' ? '#play:' + current + at : selected ? '#' + selected + at : '';
       try { history.replaceState(null, '', location.pathname + location.search + hash); } catch { /* the address stays as it was */ }
     }
     function setHover(id) {
@@ -2065,6 +2068,7 @@
         const now = behaviour.state(frameEl);
         o.states.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === now)));
       }
+      if (frameEl.id === (mode === 'play' ? current : selected)) writeHash();
       redraw();
       emit('state', frameEl.id);
     });
@@ -2073,14 +2077,21 @@
     const resized = new ResizeObserver(() => { if (ready && mode === 'play') fitPlay(); });
     [viewport, top, left, right].forEach(el => resized.observe(el));
 
-    // ---------- Links: #frame-id selects a frame, #play:frame-id plays from it ----------
+    // ---------- Links: #frame-id selects a frame, #play:frame-id plays from it; @state as in data-proto-to ----------
     function openLink() {
       let hash = location.hash.slice(1);
       try { hash = decodeURIComponent(hash); } catch { /* read as written */ }
-      if (hash.startsWith('play:') && F[hash.slice(5)]) { play(hash.slice(5)); return true; }
-      if (!F[hash]) return false;
-      if (mode === 'play') stop();
-      focus(hash, false);
+      const playing = hash.startsWith('play:');
+      const [link] = parseDestinations(playing ? hash.slice(5) : hash, null);
+      if (!link || !F[link.frame]) return false;
+      // A state the frame does not list is left out, as a plain link would be; the address then says so.
+      if (link.state && F[link.frame].states.includes(link.state)) behaviour.setState(F[link.frame].el, link.state);
+      if (playing) play(link.frame);
+      else {
+        if (mode === 'play') stop();
+        focus(link.frame, false);
+      }
+      writeHash();
       return true;
     }
     window.addEventListener('hashchange', openLink);
