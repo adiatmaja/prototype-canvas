@@ -25,18 +25,21 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
 - A link can name a screen's state, in the form `data-proto-to` has: `board.html#m-ask@check`
   selects the frame in that state, and `#play:m-ask@check` plays from it. The address carries
   `@state` while the frame shown is in a state other than its first, and follows every change of
-  state; a link without one reads as before. A state the frame does not list is ignored.
+  state. A link without one shows the frame in its first state, as does one that names a state the
+  frame does not list.
 - A field can hold a text per state: `data-proto-value='{"wrong": "1234"}'` on a text input, a
   textarea or a select in a frame with states. In a state it does not name, the field holds its own
   default; a change of state overwrites what the viewer typed, and a button that waits for the
   field follows. The build spec lists each such field under "Fields with a text per state", and the
   check reports a value that is not a JSON object of texts, one that names a state the frame does
-  not list, and one on anything but such a field.
+  not list, a text the field cannot hold (no such option in a select, no number for a number
+  field), and one on anything but such a field.
 - An element's quote, in a review line, the build spec, the check and the right panel, has a space
   between a row's words: at a `<br>` and between boxes that are not inline, such as table cells or
   the items of a flex row. A row reads "Hedge trimmer Shelf E2 Free", no longer
-  "Hedge trimmerShelf E2Free"; `<b>Hed</b>ge` still reads "Hedge". A comment stored before keeps
-  its element and takes the spaced quote.
+  "Hedge trimmerShelf E2Free"; `<b>Hed</b>ge` still reads "Hedge". A stored comment is confirmed by
+  its quote's letters, so one stored before keeps its element, and takes the spaced quote once the
+  element is drawn.
 - The contract keeps every name and gains one, `data-proto-value`, and two forms:
   `data-proto-chosen` written by the author on one option of a group, and `@state` in a link.
 

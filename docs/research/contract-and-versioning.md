@@ -59,8 +59,11 @@ Fetched 2026-12-09, while re-checking the design before it was written.
   browser's own `innerText` would put a tab or a line break: between table cells, and at the edge
   of any box that is not inline. `innerText` itself is not used, because for an element that is not
   rendered it returns the text run together, and a frame may be hidden when its quote is read; the
-  kit reads the computed `display` and does the same. Deviation: every such break becomes one
-  space, since a quote is one line.
+  kit reads the computed `display` and does the same. Deviations: every such break becomes one
+  space, since a quote is one line; a box that is hidden or an inline block is parted as well, and
+  so is an element the kit shows per state or per tab, in every state, so the quote does not change
+  with what is shown. A board's own styles can still change a box with a state, so a stored
+  comment is confirmed by the quote's letters, not its spaces.
 - **Thin**: the code-search counts are GitHub's approximate totals for one attribute name each, not
   a survey. No evidence was sought on how other kits ship their rules to a coding agent. For the
   build spec, state-chart formats (SCXML, diagram languages) were not looked up: the board is

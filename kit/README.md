@@ -183,7 +183,9 @@ The errors the check finds:
 - a `data-proto-needs-input` selector that matches nothing in its frame
 - more than one option of one group marked `data-proto-chosen` in the markup
 - a `data-proto-value` that is not a JSON object from state names to texts, that names a state its
-  frame does not list, or that sits on anything but a text field, a textarea or a select in a frame
+  frame does not list, that gives a text the field cannot hold (a select with no such option, a
+  number field and a text that is no number), or that sits on anything but a text field, a
+  textarea or a select in a frame
 - an attribute that starts with `data-proto` and is not in the contract (a typing mistake)
 - a status or a frame size that is not in the contract
 
@@ -240,10 +242,12 @@ An indented line under a screen's line is about one element of that screen, and 
   quote is the element's `data-proto-label` or its text, cut at 40 characters with `…`; an element
   with no text has no quote (`input at ...`). The text has one space at a `<br>` and between boxes
   that are not inline, such as a table row's cells, so a row reads `"Hedge trimmer Shelf E2 Free"`.
-  An element with `data-proto-when` or `data-proto-panel` is parted too, so a quote is the same in
-  every state.
+  An inline block counts as a box, and an element with `data-proto-when` or `data-proto-panel` is
+  parted whether it is shown or not.
 - Find the element with the selector, in the board's document: it matches that one element. Then
-  confirm it with the tag and the quote. The selector locates; the quote is the check.
+  confirm it with the tag and the quote. The selector locates; the quote is the check. Compare the
+  quote's letters, not its spaces: the spaces come from how the board draws the element, and the
+  file may have none there.
 - **Find every element the review names before you change anything**: each element line's element,
   and each sibling a `move` line names. The selectors describe the file as it is now; an edit that
   adds, removes or moves an element can make a later selector point at a different one.
@@ -322,10 +326,10 @@ Build from it:
 | `board.html#play:frame-id` | Play, on that frame |
 | `board.html#frame-id@state` and `board.html#play:frame-id@state` | The same, with the frame shown in that state |
 
-A link to a frame that does not exist opens the board in its normal first view. A state the frame
-does not list is ignored: the link opens the frame as it would without `@state`. While the selected
-(or played) frame shows a state other than its first, the address carries `@state`, so it can be
-copied as it is.
+A link to a frame that does not exist opens the board in its normal first view. A link without
+`@state` shows the frame in its first state, on a fresh page and on one already open; a state the
+frame does not list is read the same way. While the selected (or played) frame shows a state other
+than its first, the address carries `@state`, so it can be copied as it is.
 
 ## What the kit does not do
 

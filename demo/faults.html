@@ -53,6 +53,7 @@
       <button data-proto-to="f-value-json">Value, not JSON</button>
       <button data-proto-to="f-value-field">Value, not a field</button>
       <button data-proto-to="f-value-state">Value, no such state</button>
+      <button data-proto-to="f-value-text">Value, no such option</button>
       <button data-proto-to="f-below">Below</button>
       <button data-proto-to="f-attr">Attribute</button>
       <button data-proto-to="f-status">Status</button>
@@ -130,6 +131,10 @@
 
   <section id="f-value-state" data-proto-frame="phone" data-proto-name="Value names a state the frame does not list" data-proto-states="empty wrong">
     <div><input data-proto-value='{"locked": "1234"}'><button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button></div>
+  </section>
+
+  <section id="f-value-text" data-proto-frame="phone" data-proto-name="Value gives a text the field cannot hold" data-proto-states="empty wrong">
+    <div><select data-proto-value='{"wrong": "week"}'><option value="day">A day</option></select><button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button></div>
   </section>
 
   <section id="f-below" data-proto-frame="phone" data-proto-name="Below names a missing frame" data-proto-below="no-frame-above">

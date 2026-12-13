@@ -147,7 +147,10 @@
         if (!frameEl || !holdsText(el)) add('error', frame, describe(el) + ' has data-proto-value, but only a text field, a textarea or a select in a frame holds one');
         else if (!values) add('error', frame, describe(el) + ' has data-proto-value that is not a JSON object from state names to texts');
         else Object.keys(values).forEach(state => {
+          const text = values[state];
           if (!listed.includes(state)) add('error', frame, describe(el) + ' holds a text in the state "' + state + '", which this frame does not list');
+          else if (el.localName === 'select' ? ![...el.options].some(o => o.value === text) : el.type === 'number' && text.trim() !== '' && !isFinite(text))
+            add('error', frame, describe(el) + ' cannot hold "' + short(text) + '", its text in the state "' + state + '": ' + (el.localName === 'select' ? 'no option has that value' : 'it is not a number'));
         });
       }
       if (el.hasAttribute(P + 'kind') && !KINDS.includes(el.getAttribute(P + 'kind')))
@@ -248,13 +251,15 @@
   // scrolled, so whoever does it notes the offsets first and sets them again after.
   const scrollsIn = el => [el, ...el.querySelectorAll('*')].filter(n => n.scrollTop || n.scrollLeft).map(n => [n, n.scrollTop, n.scrollLeft]);
   const putScrolls = list => list.forEach(([n, top, left]) => { n.scrollTop = top; n.scrollLeft = left; });
-  // A space where innerText breaks a line, read on the file's nodes; an element a state or tab hides
-  // is parted in every state, so a quote never changes with the state. joined: an older pin's form.
+  // A space at each box that is not inline, read on the file's nodes; an element a state or a tab
+  // shows is parted whether it is shown or not. joined: the form an older pin was stored in.
   function quoteOf(el, joined) {
     const cut = text => (text.length > 40 ? text.slice(0, 39) + '…' : text);
     const label = el.getAttribute(P + 'label');
     if (label || joined) return cut(collapse(label || fileText(el)));
-    if (!reading && previews.size) return asFile(() => quoteOf(el));
+    // Only a node the canvas took off the screen has no style to read: the file is put back for those alone.
+    const off = own => own.some(n => n.nodeType === Node.ELEMENT_NODE && !n.isConnected);
+    if (!reading && (!el.isConnected || [...previews].some(([k, own]) => el.contains(k) && off(own)))) return asFile(() => quoteOf(el));
     let text = '';
     const walk = node => {
       if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) { text += node.data; return; }
@@ -288,7 +293,7 @@
     return [path(true), path(false)].find(s => s && only(s)) || null;
   }
   // The element a stored pin names, or null when the selector no longer matches one element inside
-  // the frame, or matches one whose quote is not the one stored. The kit never changes the file, so
+  // the frame, or matches one whose words are not the ones stored. The kit never changes the file, so
   // an answer, found on the file, holds for the visit: a draw asks without touching the document.
   // A pin stored with its words run together still finds its element, and takes the spaced quote.
   const found = new WeakMap();   // frame -> (selector, tag) -> { el, quote, joined } or null
@@ -305,9 +310,9 @@
     const hit = known.get(key);
     // The spaces follow how the board draws the element now, which a state or a choice may change:
     // the letters confirm the element, up to where either quote was cut.
-    const letters = q => q.replace(/\s+/g, '').replace(/…$/, ''), a = letters(pin.quote), b = hit ? letters(hit.quote) : '';
-    const cut = hit && (pin.quote.endsWith('…') || hit.quote.endsWith('…'));
-    if (!hit || !(a === b || (cut && a && b && (a.startsWith(b) || b.startsWith(a))))) return null;
+    const letters = q => q.replace(/\s+/g, '').replace(/…$/, ''), cut = q => q.length === 40 && q.endsWith('…');
+    const a = letters(pin.quote), b = hit ? letters(hit.quote) : '';
+    if (!hit || !(a === b || (cut(pin.quote) && b.startsWith(a)) || (cut(hit.quote) && a.startsWith(b)))) return null;
     if (pin.quote === hit.joined && pin.quote !== hit.quote) {
       const was = pin.quote;
       pin.quote = hit.quote;
@@ -2020,7 +2025,12 @@
     viewport.appendChild(catcher);
     shell.appendChild(said);
     let pointer = null;
-    const named = el => el.localName + (quoteOf(el) ? ' “' + quoteOf(el) + '”' : '');
+    // Asked once for each element the pointer reaches: a quote may put the file's nodes back to be read.
+    let namedEl = null, name = '';
+    const named = el => {
+      if (el !== namedEl) { const quote = quoteOf(el); namedEl = el; name = el.localName + (quote ? ' “' + quote + '”' : ''); }
+      return name;
+    };
     // The inside of an svg counts as the svg: the outermost one inside the frame stands for it.
     const outermost = (el, frameEl) => {
       for (let s = el.closest('svg'); s && frameEl.contains(s); s = s.parentElement && s.parentElement.closest('svg')) el = s;
@@ -2095,6 +2105,7 @@
       picking = null;
       catcher.hidden = target.hidden = true;
       targetName.textContent = said.textContent = '';
+      namedEl = null;
       shell.classList.remove('proto-picking');
       emit('pick', null);
       if (left && p.ended) p.ended();
@@ -2163,8 +2174,9 @@
       const playing = hash.startsWith('play:');
       const [link] = parseDestinations(playing ? hash.slice(5) : hash, null);
       if (!link || !F[link.frame]) return false;
-      // A state the frame does not list is left out, as a plain link would be; the address then says so.
-      if (link.state && F[link.frame].states.includes(link.state)) behaviour.setState(F[link.frame].el, link.state);
+      // No state, or one the frame does not list, is the first state: a link opens the same on an open page as on a fresh one.
+      const states = F[link.frame].states, state = states.includes(link.state) ? link.state : states[0];
+      if (state && state !== behaviour.state(F[link.frame].el)) behaviour.setState(F[link.frame].el, state);
       if (playing) play(link.frame);
       else {
         if (mode === 'play') stop();
