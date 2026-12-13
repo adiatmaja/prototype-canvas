@@ -1798,10 +1798,20 @@
       const part = t.closest('.proto-name, .proto-states');
       return part ? idOf.get(part) : null;
     };
+    // Where the bands of close lines overlap, the arrow is the one whose line is under the pointer,
+    // not the one drawn last.
+    const arrowAt = e => {
+      const top = e.target instanceof Element && e.target.closest('.proto-arrow-hit');
+      if (!top) return null;
+      const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(top.getScreenCTM().inverse());
+      const hits = viewport.getRootNode().elementsFromPoint(e.clientX, e.clientY).filter(n => n.classList.contains('proto-arrow-hit'));
+      const on = k => hits.find(h => h.parentNode.children[k].isPointInStroke(q));   // children: casing, band, inside, line
+      return on(3) || on(0) || top;
+    };
     viewport.addEventListener('pointerdown', e => {
       const t = e.target;
       if (t.closest('.proto-states, .proto-pill')) return;
-      const onScreen = t.closest(sel('frame')), hit = t.closest('.proto-arrow-hit');
+      const onScreen = t.closest(sel('frame')), hit = arrowAt(e);
       point(null);
       // While picking, a press lands on the catcher: it picks when it does not move; when it does, it
       // scrolls the screen's list it started on, as a drag there does outside a pick, or else pans.
@@ -1850,7 +1860,7 @@
     viewport.addEventListener('pointerover', e => setHover(mode === 'canvas' ? frameAt(e.target) : null));
     viewport.addEventListener('pointerleave', () => { setHover(null); point(null); });
     viewport.addEventListener('pointermove', e => {
-      const hit = !drag && mode === 'canvas' && e.target instanceof Element && e.target.closest('.proto-arrow-hit');
+      const hit = !drag && !space && mode === 'canvas' && arrowAt(e);
       point(hit ? hit.parentNode.dataset.trunk : null, e);
     });
     const scrollsItself = el => {

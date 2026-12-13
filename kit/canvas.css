@@ -389,9 +389,10 @@ html.proto-on > body > :not(.proto-host) { display: none !important; }
   fill: none; stroke: currentColor; stroke-opacity: 0; stroke-width: calc(14px / var(--proto-k)); stroke-linecap: butt;
   pointer-events: stroke; cursor: pointer; transition: stroke-opacity .4s cubic-bezier(.22, 1, .36, 1);
 }
-.proto-arrows.proto-pointing .proto-arrow:not(.proto-pointed) { opacity: .2; }
+.proto-arrows.proto-pointing .proto-arrow:not(.proto-pointed):not(.proto-arrived) { opacity: .2; }
 .proto-arrow.proto-pointed, .proto-arrow.proto-arrived { opacity: 1; }
-.proto-arrow.proto-pointed .proto-arrow-line { stroke-width: calc(3.5px / var(--proto-k)); }
+.proto-arrow.proto-pointed .proto-arrow-line, .proto-arrow.proto-arrived .proto-arrow-line { stroke-width: calc(3.5px / var(--proto-k)); }
+.proto-grab .proto-arrow-hit { cursor: inherit; }
 .proto-arrow.proto-pointed .proto-arrow-hit { stroke-opacity: .14; transition-duration: .15s; }
 .proto-arrow.proto-arrived .proto-arrow-hit { stroke-opacity: .35; transition: none; }
 .proto-no-arrows .proto-arrows { display: none; }
