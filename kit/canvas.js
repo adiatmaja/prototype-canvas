@@ -53,6 +53,8 @@
   }
 
   let outsideAtFirstCheck = null;   // taken on the first call, which runs before the canvas moves the sections
+  // The options the author marked chosen, taken at start: a click moves the attribute, the markup's choice stays.
+  const chosenAtOpen = new Set();
 
   function check() {
     if (!reading) return asFile(check);
@@ -123,6 +125,11 @@
         let found = false;
         try { found = !!frameEl.querySelector(field); } catch { /* not a selector: no field either */ }
         if (!found) add('error', frame, describe(el) + ' waits for the field "' + field + '", which is not in this frame');
+      }
+      if (chosenAtOpen.has(el) && el.hasAttribute(P + 'option') && el.parentElement) {
+        const group = [...el.parentElement.children].filter(o => o.hasAttribute(P + 'option') && chosenAtOpen.has(o));
+        if (group.length > 1 && group[0] === el)
+          add('error', frame, group.length + ' options of one group are chosen as the board opens (' + group.map(o => describe(o, 'option')).join(', ') + '); mark one');
       }
       if (el.hasAttribute(P + 'kind') && !KINDS.includes(el.getAttribute(P + 'kind')))
         add('error', frame, describe(el) + ' has the kind "' + el.getAttribute(P + 'kind') + '"; use ' + KINDS.join(' or '));
@@ -679,6 +686,8 @@
       const noteText = note ? collapse([...note.content.childNodes].map(fileText).join('')) : '';
       if (noteText) out.push('', noteText);
       if (f.states.length) out.push('', 'States: ' + f.states.join(', ') + (f.states.length > 1 ? ' (the first is shown first)' : ''));
+      const opening = [...el.querySelectorAll(sel('option'))].filter(o => chosenAtOpen.has(o)).map(o => '"' + (collapse(attr(o, 'label')) || text(o)) + '"');
+      if (opening.length) out.push('', 'Chosen as the screen opens, until the viewer chooses another: ' + opening.join(', ') + '.');
 
       // An option with a destination replaces a waiting control's own when it is chosen.
       const options = [...el.querySelectorAll(sel('option'))].map(o => ({
@@ -2945,6 +2954,7 @@
   // ==========================================================================
   function start() {
     takePrints();
+    document.querySelectorAll('[' + P + 'chosen]').forEach(el => chosenAtOpen.add(el));
     window.protoCanvas = { version: VERSION, check, review: reviewText, spec: specText };
     check().forEach(f => console[f.level === 'error' ? 'error' : 'warn'](
       'prototype-canvas: ' + (f.frame ? f.frame + ': ' : '') + f.message));

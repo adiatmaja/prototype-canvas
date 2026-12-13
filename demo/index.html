@@ -130,7 +130,7 @@
 
   <section id="m-ask" data-proto-frame="phone" data-proto-name="Ask to borrow"
            data-proto-status="design" data-proto-states="form check">
-    <template data-proto-note>Two answers and the request is ready: the day to collect, and for how long. The button wakes up when both are given. A loan of a week or less goes to a last check before it is sent; a longer loan goes to a side screen first, because the desk wants a reason.</template>
+    <template data-proto-note>Two answers and the request is ready: the day to collect, and for how long. A week, the usual loan, is chosen as the screen opens, so the member often picks only the day. The button wakes up when both are given. A loan of a week or less goes to a last check before it is sent; a longer loan goes to a side screen first, because the desk wants a reason.</template>
     <header class="tl-bar">
       <button class="tl-back" type="button" aria-label="Back to the tool" data-proto-to="m-tool" data-proto-kind="back" data-proto-label="Back">
         <svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>
@@ -156,7 +156,7 @@
           <p class="tl-instr tl-small">Longer than a week needs a reason for the desk.</p>
           <div class="tl-ans tl-opts">
             <button class="tl-opt" type="button" data-proto-option>3 days</button>
-            <button class="tl-opt" type="button" data-proto-option>1 week</button>
+            <button class="tl-opt" type="button" data-proto-option data-proto-chosen>1 week</button>
             <button class="tl-opt" type="button" data-proto-option="m-long">Longer</button>
           </div>
         </div>

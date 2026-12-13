@@ -43,6 +43,7 @@
       <button data-proto-to="f-to-state">Missing state</button>
       <button data-proto-to="f-option-frame">Option, missing frame</button>
       <button data-proto-to="f-option-state">Option, missing state</button>
+      <button data-proto-to="f-chosen-twice">Two chosen</button>
       <button data-proto-to="f-dup">Same id</button>
       <button data-proto-to="f-noname">No name</button>
       <button data-proto-to="f-outside">Outside</button>
@@ -77,6 +78,13 @@
   <section id="f-option-state" data-proto-frame="phone" data-proto-name="Option opens a state its target lacks">
     <div>
       <button data-proto-option="f-hub@absent">Absent-state option</button>
+    </div>
+  </section>
+
+  <section id="f-chosen-twice" data-proto-frame="phone" data-proto-name="Two options of one group chosen as it opens">
+    <div>
+      <div><button data-proto-option data-proto-chosen>First</button><button data-proto-option data-proto-chosen>Second</button></div>
+      <button data-proto-to="f-hub" data-proto-kind="back">Back to hub</button>
     </div>
   </section>
 

@@ -18,6 +18,10 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
 - Tab out of a box the bar opens goes on to the control after the one that opened it.
 - A line under "Comment for the agent" says the comment goes to the agent when you press Copy
   review.
+- A board's author may write `data-proto-chosen` on one option of a group: it is chosen as the
+  board opens, so a button waiting for that choice opens enabled and leads where the option says.
+  The check reports a group with more than one option marked chosen. The build spec gains a line
+  per screen that has one: `Chosen as the screen opens, until the viewer chooses another: "1 week".`
 - The contract is unchanged.
 
 ## 0.6.0 (2026-12-13)

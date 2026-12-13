@@ -104,7 +104,7 @@ Every frame needs an `id` and a `data-proto-name`.
 | `data-proto-label="..."` | Its short name in the notes. Missing means its own text |
 | `data-proto-requires="..."` | When it is disabled, in words, for the notes |
 | `data-proto-needs-choice` | Disabled until an option is chosen; a number as the value asks for that many groups to be answered |
-| `data-proto-option` | An option the viewer can choose. Options that share a parent are one group, with one chosen at a time; the kit writes `data-proto-chosen` on it. An option may carry a destination as its value, in the same forms as `data-proto-to`. Every button in the frame that waits for a choice then goes to the destination of the first chosen option that has one, and otherwise to its own. The kit draws that arrow from the waiting button, as a branch; the author does not repeat it on the button |
+| `data-proto-option` | An option the viewer can choose. Options that share a parent are one group, with one chosen at a time; the kit writes `data-proto-chosen` on it. Write `data-proto-chosen` yourself on one option of a group to have it chosen as the board opens. An option may carry a destination as its value, in the same forms as `data-proto-to`. Every button in the frame that waits for a choice then goes to the destination of the first chosen option that has one, and otherwise to its own. The kit draws that arrow from the waiting button, as a branch; the author does not repeat it on the button |
 | `data-proto-needs-input="#m-card"` | Disabled until the field holds text. The value is a CSS selector inside the frame: one field, several (`#m-card, #m-pin`) or a class. Every field it matches that is shown must hold text; a field hidden by a state or a tab does not count, so a field drawn once per state can share a class and one button |
 | `data-proto-off-when="wrong"` | Disabled in those states |
 
@@ -124,10 +124,10 @@ reports a screen with no way out.
 | Where | Attribute | Meaning |
 |---|---|---|
 | On a frame | `data-proto-state` | The state shown now (see `data-proto-states`) |
-| On an option | `data-proto-chosen` | The option the viewer chose |
+| On an option | `data-proto-chosen` | The option the viewer chose. You may write it on one option of a group: that option is chosen as the board opens, and from then on the kit keeps it |
 | On `<html>` | `data-proto-theme="light"` or `"dark"` | The theme in use. A board's stylesheet may read it; the kit itself never restyles a screen |
 
-Never write these three yourself. Inside a frame the kit also sets `hidden` (per state and per tab),
+Never write `data-proto-state` or `data-proto-theme` yourself, nor `data-proto-chosen` anywhere but on one option of a group as its opening choice. Inside a frame the kit also sets `hidden` (per state and per tab),
 `disabled` (a control that is waiting) and `aria-selected` (a tab). While its Markers switch is on,
 it also previews what the owner marked in the review (see below): a new text in place of an
 element's own text, an element taken out of the page, an element shown at a new place among its
@@ -180,6 +180,7 @@ The errors the check finds:
 - a play path that points at no frame; a board with no play path
 - `data-proto-when`, `data-proto-off-when` or `data-proto-below` naming something that is not there
 - a `data-proto-needs-input` selector that matches nothing in its frame
+- more than one option of one group marked `data-proto-chosen` in the markup
 - an attribute that starts with `data-proto` and is not in the contract (a typing mistake)
 - a status or a frame size that is not in the contract
 
@@ -287,7 +288,7 @@ These headings are stable, in this order:
 | `## Screens` | One `### <id> "<name>"` per screen, in board order, whatever its status |
 
 Under each screen: its section, size and status (from `data-proto-status`), its note, its states,
-its controls and its open questions. Each control's outcomes are written as given / when / then:
+the options its markup marks chosen as it opens, its controls and its open questions. Each control's outcomes are written as given / when / then:
 `Given` only where the board states a condition (an option chosen, a field to fill, a state in which
 the control is disabled). Where a control has several outcomes and the markup gives no condition,
 the spec says so. `(a way back)` marks a control that returns to an earlier screen, and `(a branch
