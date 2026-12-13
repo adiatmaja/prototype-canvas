@@ -75,7 +75,7 @@
     const short = text => { text = (text || '').replace(/\s+/g, ' ').trim(); return text.length > 40 ? text.slice(0, 39) + '…' : text; };
     const name = el => short(el.getAttribute(P + 'name'));
     const describe = (el, what) => {
-      const text = el === document.documentElement || el === document.body ? '' : short(el.getAttribute(P + 'label') || fileText(el));
+      const text = el === document.documentElement || el === document.body ? '' : quoteOf(el);
       return (what || el.tagName.toLowerCase()) + (text ? ' "' + text + '"' : '');
     };
     const frameName = el => (name(el) || el.id ? 'frame "' + (name(el) || el.id) + '"' : 'a frame with no id');
@@ -248,9 +248,26 @@
   // scrolled, so whoever does it notes the offsets first and sets them again after.
   const scrollsIn = el => [el, ...el.querySelectorAll('*')].filter(n => n.scrollTop || n.scrollLeft).map(n => [n, n.scrollTop, n.scrollLeft]);
   const putScrolls = list => list.forEach(([n, top, left]) => { n.scrollTop = top; n.scrollLeft = left; });
-  function quoteOf(el) {
-    const text = collapse(el.getAttribute(P + 'label') || fileText(el));
-    return text.length > 40 ? text.slice(0, 39) + '…' : text;
+  // A space goes where innerText would break the line: at <br> and at the edges of every box that is
+  // not inline. Style is read on the file's nodes, so a previewed screen is read through asFile.
+  // joined runs the words together: the form a pin may have been stored in.
+  function quoteOf(el, joined) {
+    const cut = text => (text.length > 40 ? text.slice(0, 39) + '…' : text);
+    const label = el.getAttribute(P + 'label');
+    if (label || joined) return cut(collapse(label || fileText(el)));
+    if (!reading && previews.size) return asFile(() => quoteOf(el));
+    let text = '';
+    const walk = node => {
+      if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) { text += node.data; return; }
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+      if (node.localName === 'br') { text += ' '; return; }
+      const display = getComputedStyle(node).display, edge = display === 'inline' || display === 'contents' ? '' : ' ';
+      text += edge;
+      [...(previews.get(node) || node.childNodes)].forEach(walk);
+      text += edge;
+    };
+    [...(previews.get(el) || el.childNodes)].forEach(walk);
+    return cut(collapse(text));
   }
   function selectorFor(el, frameEl) {
     if (!reading) return asFile(() => selectorFor(el, frameEl));
@@ -273,18 +290,27 @@
   // The element a stored pin names, or null when the selector no longer matches one element inside
   // the frame, or matches one whose quote is not the one stored. The kit never changes the file, so
   // an answer, found on the file, holds for the visit: a draw asks without touching the document.
-  const found = new WeakMap();   // frame -> (selector, tag, quote) -> element or null
+  // A pin stored with its words run together still finds its element, and takes the spaced quote.
+  const found = new WeakMap();   // frame -> (selector, tag) -> { el, quote, joined } or null
   function pinTarget(pin, frameEl) {
-    const key = pin.selector + '\n' + pin.tag + '\n' + pin.quote;
+    const key = pin.selector + '\n' + pin.tag;
     if (!found.has(frameEl)) found.set(frameEl, new Map());
     const known = found.get(frameEl);
     if (!known.has(key)) known.set(key, asFile(() => {
       let all = [];
       try { all = document.querySelectorAll(pin.selector); } catch { return null; }
       const el = all.length === 1 ? all[0] : null;
-      return el && el !== frameEl && frameEl.contains(el) && el.localName === pin.tag && quoteOf(el) === pin.quote ? el : null;
+      return el && el !== frameEl && frameEl.contains(el) && el.localName === pin.tag ? { el, quote: quoteOf(el), joined: quoteOf(el, true) } : null;
     }));
-    return known.get(key);
+    const hit = known.get(key);
+    if (!hit || (pin.quote !== hit.quote && pin.quote !== hit.joined)) return null;
+    if (pin.quote !== hit.quote) {
+      const was = pin.quote;
+      pin.quote = hit.quote;
+      // After the draw that asked: a write tells the panels, which draw again.
+      queueMicrotask(() => reviewStore.requote(frameEl.id, pin.selector, pin.tag, was, hit.quote));
+    }
+    return hit.el;
   }
   // The pins worth keeping: one that holds no comment, wording, removal or place is dropped, and
   // nothing but the known fields is kept, whatever the storage held. remove and place are written
@@ -376,6 +402,11 @@
         return !!(entry && entry.mark && prints.has(id) && entry.mark !== prints.get(id));
       },
       all: () => bare(JSON.parse(JSON.stringify(memory))),
+      // Not the owner touching the entry: its mark stays, so an old entry stays old.
+      requote(id, selector, tag, was, quote) {
+        const pin = memory[id] && Array.isArray(memory[id].pins) && memory[id].pins.find(p => p && p.selector === selector && p.tag === tag && p.quote === was);
+        if (pin) { pin.quote = quote; save(); }
+      },
       clear() { memory = bare(); save(); },
       onChange(fn) { listeners.push(fn); },
     };

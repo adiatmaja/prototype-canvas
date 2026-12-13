@@ -32,6 +32,11 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
   field follows. The build spec lists each such field under "Fields with a text per state", and the
   check reports a value that is not a JSON object of texts, one that names a state the frame does
   not list, and one on anything but such a field.
+- An element's quote, in a review line, the build spec, the check and the right panel, has a space
+  between a row's words: at a `<br>` and between boxes that are not inline, such as table cells or
+  the items of a flex row. A row reads "Hedge trimmer Shelf E2 Free", no longer
+  "Hedge trimmerShelf E2Free"; `<b>Hed</b>ge` still reads "Hedge". A comment stored before keeps
+  its element and takes the spaced quote.
 - The contract keeps every name and gains two forms: `data-proto-chosen` written by the author on
   one option of a group, and `@state` in a link.
 

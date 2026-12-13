@@ -238,7 +238,8 @@ An indented line under a screen's line is about one element of that screen, and 
 
 - It reads `` <tag> "<quote>" at `<selector>` ``, then `: <comment>` when the owner wrote one. The
   quote is the element's `data-proto-label` or its text, cut at 40 characters with `…`; an element
-  with no text has no quote (`input at ...`).
+  with no text has no quote (`input at ...`). The text has one space at a `<br>` and between boxes
+  that are not inline, such as a table row's cells, so a row reads `"Hedge trimmer Shelf E2 Free"`.
 - Find the element with the selector, in the board's document: it matches that one element. Then
   confirm it with the tag and the quote. The selector locates; the quote is the check.
 - **Find every element the review names before you change anything**: each element line's element,
