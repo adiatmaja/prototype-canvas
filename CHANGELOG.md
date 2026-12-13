@@ -26,6 +26,12 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
   selects the frame in that state, and `#play:m-ask@check` plays from it. The address carries
   `@state` while the frame shown is in a state other than its first, and follows every change of
   state; a link without one reads as before. A state the frame does not list is ignored.
+- A field can hold a text per state: `data-proto-value='{"wrong": "1234"}'` on a text input, a
+  textarea or a select in a frame with states. In a state it does not name, the field holds its own
+  default; a change of state overwrites what the viewer typed, and a button that waits for the
+  field follows. The build spec lists each such field under "Fields with a text per state", and the
+  check reports a value that is not a JSON object of texts, one that names a state the frame does
+  not list, and one on anything but such a field.
 - The contract keeps every name and gains two forms: `data-proto-chosen` written by the author on
   one option of a group, and `@state` in a link.
 

@@ -105,7 +105,7 @@ Every frame needs an `id` and a `data-proto-name`.
 | `data-proto-requires="..."` | When it is disabled, in words, for the notes |
 | `data-proto-needs-choice` | Disabled until an option is chosen; a number as the value asks for that many groups to be answered |
 | `data-proto-option` | An option the viewer can choose. Options that share a parent are one group, with one chosen at a time; the kit writes `data-proto-chosen` on it. Write `data-proto-chosen` yourself on one option of a group to have it chosen as the board opens. An option may carry a destination as its value, in the same forms as `data-proto-to`. Every button in the frame that waits for a choice then goes to the destination of the first chosen option that has one, and otherwise to its own. The kit draws that arrow from the waiting button, as a branch; the author does not repeat it on the button |
-| `data-proto-needs-input="#m-card"` | Disabled until the field holds text. The value is a CSS selector inside the frame: one field, several (`#m-card, #m-pin`) or a class. Every field it matches that is shown must hold text; a field hidden by a state or a tab does not count, so a field drawn once per state can share a class and one button |
+| `data-proto-needs-input="#m-card"` | Disabled until the field holds text. The value is a CSS selector inside the frame: one field, several (`#m-card, #m-pin`) or a class. Every field it matches that is shown must hold text; a field hidden by a state or a tab does not count, so a field drawn once per state can share a class and one button. The other way is one field with `data-proto-value` (see "Helpers inside a frame") |
 | `data-proto-off-when="wrong"` | Disabled in those states |
 
 A screen where a path ends still gets a control that leads back, as a real app would: the check
@@ -116,6 +116,7 @@ reports a screen with no way out.
 | Markup | Meaning |
 |---|---|
 | `data-proto-tab="x"` and `data-proto-panel="x"` | A tab and the panel it shows. The first tab is open when the board opens, or the one you mark `aria-selected="true"`; from then on the kit keeps `aria-selected` on the tabs and `hidden` on the panels |
+| `data-proto-value='{"wrong": "1234"}'` on an `<input>` that holds text, a `<textarea>` or a `<select>`, in a frame with `data-proto-states` | The text the field holds in each state: a JSON object from a state's name to the text (for a select, the value of the option to choose). In a state it does not name, the field holds its own default: an input's `value`, a textarea's content, a select's `selected` option or else its first. A change of state overwrites what the viewer typed |
 | `data-proto-scroll` | The scrolling area of a phone screen: dragged with the pointer, with a marker when a numbered control is out of view |
 | `<img data-proto-shot>` with `<a data-proto-hotspot style="left:6%;top:59%;width:88%;height:6%">` | A screen shown as a picture, with a hotspot per control placed in percent of the picture |
 
@@ -181,6 +182,8 @@ The errors the check finds:
 - `data-proto-when`, `data-proto-off-when` or `data-proto-below` naming something that is not there
 - a `data-proto-needs-input` selector that matches nothing in its frame
 - more than one option of one group marked `data-proto-chosen` in the markup
+- a `data-proto-value` that is not a JSON object from state names to texts, that names a state its
+  frame does not list, or that sits on anything but a text field, a textarea or a select in a frame
 - an attribute that starts with `data-proto` and is not in the contract (a typing mistake)
 - a status or a frame size that is not in the contract
 
@@ -288,7 +291,8 @@ These headings are stable, in this order:
 | `## Screens` | One `### <id> "<name>"` per screen, in board order, whatever its status |
 
 Under each screen: its section, size and status (from `data-proto-status`), its note, its states,
-the options its markup marks chosen as it opens, its controls and its open questions. Each control's outcomes are written as given / when / then:
+the options its markup marks chosen as it opens, its controls, the fields with a text per state, and its
+open questions. Each control's outcomes are written as given / when / then:
 `Given` only where the board states a condition (an option chosen, a field to fill, a state in which
 the control is disabled). Where a control has several outcomes and the markup gives no condition,
 the spec says so. `(a way back)` marks a control that returns to an earlier screen, and `(a branch

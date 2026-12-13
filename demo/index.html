@@ -31,7 +31,8 @@
       </div>
       <label class="tl-q" for="m-card">Card number</label>
       <p class="tl-instr tl-small">The four digits on the front of your card.</p>
-      <div class="tl-ans"><input class="tl-space" id="m-card" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+      <div class="tl-ans"><input class="tl-space" id="m-card" inputmode="numeric" maxlength="4" autocomplete="off"
+             data-proto-value='{"wrong": "1234"}'></div>
       <p class="tl-note"><span class="tl-status is-flag" data-proto-when="wrong">Not on our list. Check the card.</span></p>
       <button class="tl-btn is-primary is-wide" type="button"
               data-proto-to="m-browse @wrong" data-proto-needs-input="#m-card"

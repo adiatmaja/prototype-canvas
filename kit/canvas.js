@@ -9,7 +9,7 @@
   const P = 'data-proto-';
   const BOARD_ATTRS = ['paths', 'section', 'frame', 'name', 'status', 'states', 'below', 'note', 'when',
     'question', 'to', 'kind', 'action', 'label', 'requires', 'needs-choice', 'option', 'needs-input',
-    'off-when', 'tab', 'panel', 'scroll', 'shot', 'hotspot'];
+    'off-when', 'tab', 'panel', 'scroll', 'shot', 'hotspot', 'value'];
   const KIT_ATTRS = ['state', 'chosen', 'theme'];
   const SIZES = { phone: [360, 800], desktop: [1366, 768] };
   const STATUSES = ['design', 'approved', 'built'];
@@ -27,6 +27,17 @@
       if (at < 0) return { frame: part, state: null };
       return { frame: part.slice(0, at) || ownId, state: part.slice(at + 1) || null };
     });
+  }
+
+  // The fields that hold a text per state (data-proto-value): an input whose value is typed, a
+  // textarea or a select. The value maps a state's name to the text, or is null when it is not that.
+  const TEXT_TYPES = ['text', 'search', 'tel', 'url', 'email', 'password', 'number'];
+  const holdsText = el => el.localName === 'textarea' || el.localName === 'select' || (el.localName === 'input' && TEXT_TYPES.includes(el.type));
+  function valuesOf(el) {
+    try {
+      const map = JSON.parse(el.getAttribute(P + 'value'));
+      return map && typeof map === 'object' && !Array.isArray(map) && Object.values(map).every(v => typeof v === 'string') ? map : null;
+    } catch { return null; }
   }
 
   const prefs = (() => {
@@ -130,6 +141,14 @@
         const group = [...el.parentElement.children].filter(o => o.hasAttribute(P + 'option') && chosenAtOpen.has(o));
         if (group.length > 1 && group[0] === el)
           add('error', frame, group.length + ' options of one group are chosen as the board opens (' + group.map(o => describe(o, 'option')).join(', ') + '); mark one');
+      }
+      if (el.hasAttribute(P + 'value')) {
+        const values = frameEl && holdsText(el) ? valuesOf(el) : null;
+        if (!frameEl || !holdsText(el)) add('error', frame, describe(el) + ' has data-proto-value, but only a text field, a textarea or a select in a frame holds one');
+        else if (!values) add('error', frame, describe(el) + ' has data-proto-value that is not a JSON object from state names to texts');
+        else Object.keys(values).forEach(state => {
+          if (!listed.includes(state)) add('error', frame, describe(el) + ' holds a text in the state "' + state + '", which this frame does not list');
+        });
       }
       if (el.hasAttribute(P + 'kind') && !KINDS.includes(el.getAttribute(P + 'kind')))
         add('error', frame, describe(el) + ' has the kind "' + el.getAttribute(P + 'kind') + '"; use ' + KINDS.join(' or '));
@@ -446,11 +465,26 @@
       });
     }
 
+    // The state says what the screen shows, so it overwrites what the viewer typed. A field the canvas
+    // took off the screen missed the states shown since: only a missed one is set again (missed).
+    const valued = new WeakMap();   // field -> the state whose text it was last given
+    function setValues(frameEl, name, missed) {
+      all('[' + P + 'value]', frameEl).filter(holdsText).forEach(field => {
+        const values = valuesOf(field);
+        if (!values || (missed && valued.get(field) === name)) return;
+        valued.set(field, name);
+        if (Object.hasOwn(values, name)) field.value = values[name];
+        else if (field.localName === 'select') [...field.options].forEach(o => { o.selected = o.defaultSelected; });
+        else field.value = field.defaultValue;
+      });
+    }
+
     function apply(frameEl, name) {
       frameEl.setAttribute(P + 'state', name);
       // The attribute, not the property: an <svg> element has no hidden property.
       all('[' + P + 'when]', frameEl).forEach(el => { el.toggleAttribute('hidden', !listOf(el, 'when').includes(name)); });
       all(SCROLL, frameEl).forEach(el => { el.scrollTop = 0; });
+      setValues(frameEl, name);
       refresh(frameEl);
     }
 
@@ -524,6 +558,7 @@
         const tabs = all('[' + P + 'tab]', frameEl);
         const tab = tabs.find(t => t.getAttribute(P + 'tab') === chosenTab.get(frameEl)) || tabs.find(t => t.getAttribute('aria-selected') === 'true');
         if (tab) showTab(frameEl, tab);
+        if (state) setValues(frameEl, state, true);
         refresh(frameEl);
       },
       state: frameEl => frameEl.getAttribute(P + 'state'),
@@ -721,6 +756,15 @@
         if (!own.length) lines.push(fromOptions.length ? 'Otherwise it leads to no other screen on the board.' : 'It leads to no other screen on the board.');
         out.push('- `' + c.el.localName + '`' + (collapse(c.label) ? ' "' + collapse(c.label) + '"' : '') + (c.number ? ' (number ' + c.number + ' on the board)' : '')
           + (collapse(c.action) ? ': ' + collapse(c.action) : ''), ...lines.map(l => '  - ' + l));
+      });
+      const fields = [...el.querySelectorAll(sel('value'))].filter(holdsText).map(field => ({ field, values: valuesOf(field) })).filter(v => v.values);
+      if (fields.length) out.push('', 'Fields with a text per state:');
+      fields.forEach(({ field, values }) => {
+        const own = field.localName === 'select' ? ([...field.options].find(o => o.defaultSelected) || field.options[0] || { value: '' }).value : field.defaultValue;
+        const lines = f.states.filter(s => Object.hasOwn(values, s)).map(s => 'Given this screen is in its state "' + s + '", it holds "' + collapse(values[s]) + '".');
+        if (f.states.some(s => !Object.hasOwn(values, s))) lines.push(collapse(own) ? 'Otherwise it holds "' + collapse(own) + '".' : 'Otherwise it is empty.');
+        const at = selectorFor(field, el);
+        out.push('- `' + field.localName + '`' + (at ? ' at `' + at + '`' : ''), ...lines.map(l => '  - ' + l));
       });
       if (options.length && !controls.some(c => c.el.hasAttribute(P + 'needs-choice'))) {
         out.push('', 'Options with a destination, though no control on this screen waits for a choice:');
