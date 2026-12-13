@@ -22,6 +22,8 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
   board opens, so a button waiting for that choice opens enabled and leads where the option says.
   The check reports a group with more than one option marked chosen. The build spec gains a line
   per screen that has one: `Chosen as the screen opens, until the viewer chooses another: "1 week".`
+  An option in a part shown per state gets a line that names the state: `Chosen in the state
+  "late", until the viewer chooses another: "Pay now".`
 - A link can name a screen's state, in the form `data-proto-to` has: `board.html#m-ask@check`
   selects the frame in that state, and `#play:m-ask@check` plays from it. The address carries
   `@state` while the frame shown is in a state other than its first, and follows every change of

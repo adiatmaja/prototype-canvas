@@ -761,8 +761,14 @@
       const noteText = note ? collapse([...note.content.childNodes].map(fileText).join('')) : '';
       if (noteText) out.push('', noteText);
       if (f.states.length) out.push('', 'States: ' + f.states.join(', ') + (f.states.length > 1 ? ' (the first is shown first)' : ''));
-      const opening = [...el.querySelectorAll(sel('option'))].filter(o => chosenAtOpen.has(o)).map(o => '"' + (collapse(attr(o, 'label')) || text(o)) + '"');
-      if (opening.length) out.push('', 'Chosen as the screen opens, until the viewer chooses another: ' + opening.join(', ') + '.');
+      // Options of a part shown per state are chosen in that state, not all at once: one line for each.
+      const opening = new Map();
+      [...el.querySelectorAll(sel('option'))].filter(o => chosenAtOpen.has(o)).forEach(o => {
+        const part = o.closest(sel('when')), where = part && el.contains(part) ? (attr(part, 'when') || '').split(/\s+/).filter(Boolean).map(s => '"' + s + '"').join(' or ') : '';
+        opening.set(where, [...(opening.get(where) || []), '"' + (collapse(attr(o, 'label')) || text(o)) + '"']);
+      });
+      if (opening.size) out.push('', ...[...opening].map(([where, names]) =>
+        'Chosen ' + (where ? 'in the state ' + where : 'as the screen opens') + ', until the viewer chooses another: ' + names.join(', ') + '.'));
 
       // An option with a destination replaces a waiting control's own when it is chosen.
       const options = [...el.querySelectorAll(sel('option'))].map(o => ({
