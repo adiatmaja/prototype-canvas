@@ -3,7 +3,7 @@
 Versions follow [Semantic Versioning](https://semver.org/). The public interface is the attribute
 contract in [`kit/README.md`](kit/README.md); every change to it gets a line here.
 
-## Unreleased
+## 0.7.0 (2026-12-13)
 
 - Arrows, Markers and the side panels' text size open from one View button; each setting applies
   at once, and the box stays open while you change several. The theme is one button beside it,

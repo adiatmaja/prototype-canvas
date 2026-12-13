@@ -1,11 +1,11 @@
-/* prototype-canvas 0.6.0 | MIT | the rules are in README.md beside this file */
+/* prototype-canvas 0.7.0 | MIT | the rules are in README.md beside this file */
 (() => {
   'use strict';
 
   // ==========================================================================
   // 1. Contract
   // ==========================================================================
-  const VERSION = '0.6.0';
+  const VERSION = '0.7.0';
   const P = 'data-proto-';
   const BOARD_ATTRS = ['paths', 'section', 'frame', 'name', 'status', 'states', 'below', 'note', 'when',
     'question', 'to', 'kind', 'action', 'label', 'requires', 'needs-choice', 'option', 'needs-input',
