@@ -303,8 +303,12 @@
       return el && el !== frameEl && frameEl.contains(el) && el.localName === pin.tag ? { el, quote: quoteOf(el), joined: quoteOf(el, true) } : null;
     }));
     const hit = known.get(key);
-    if (!hit || (pin.quote !== hit.quote && pin.quote !== hit.joined)) return null;
-    if (pin.quote !== hit.quote) {
+    // The spaces follow how the board draws the element now, which a state or a choice may change:
+    // the letters confirm the element, up to where either quote was cut.
+    const letters = q => q.replace(/\s+/g, '').replace(/…$/, ''), a = letters(pin.quote), b = hit ? letters(hit.quote) : '';
+    const cut = hit && (pin.quote.endsWith('…') || hit.quote.endsWith('…'));
+    if (!hit || !(a === b || (cut && a && b && (a.startsWith(b) || b.startsWith(a))))) return null;
+    if (pin.quote === hit.joined && pin.quote !== hit.quote) {
       const was = pin.quote;
       pin.quote = hit.quote;
       // After the draw that asked: a write tells the panels, which draw again.
