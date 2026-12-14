@@ -42,6 +42,8 @@ contract in [`kit/README.md`](kit/README.md); every change to it gets a line her
   "Hedge trimmerShelf E2Free"; `<b>Hed</b>ge` still reads "Hedge". A stored comment is confirmed by
   its quote's letters, so one stored before keeps its element, and takes the spaced quote once the
   element is drawn.
+- In the build spec and the right panel, a control or an option inside two nested parts shown per
+  state is listed under the states both parts share, not under the inner part's alone.
 - The contract keeps every name and gains one, `data-proto-value`, and two forms:
   `data-proto-chosen` written by the author on one option of a group, and `@state` in a link.
 
